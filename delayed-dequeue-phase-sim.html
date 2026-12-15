@@ -1,0 +1,1769 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Puzzle 003 · 延迟出队（幽灵占坑）相位悬崖与工时存折仿真器</title>
+<style>
+  :root{
+    --bg:#f5f7fb; --panel:#fff; --ink:#1b2333; --muted:#6b7488;
+    --line:#e3e8f2; --a:#2f6fed; --b:#e07b00; --c:#18a058; --d:#d9383a; --p:#7c3aed; --pink:#db2777;
+    --mono:ui-monospace,SFMono-Regular,"Cascadia Code",Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:14px/1.6 system-ui,-apple-system,"Segoe UI","Noto Sans SC",sans-serif}
+  header{padding:14px 22px 10px;background:#fff;border-bottom:1px solid var(--line)}
+  h1{font-size:18px;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:12.5px}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;
+    padding:10px 22px;background:#fff;border-bottom:1px solid var(--line);
+    position:sticky;top:0;z-index:9;box-shadow:0 1px 6px rgba(20,30,60,.04)}
+  .row-ctrl{display:flex;gap:6px;flex-wrap:wrap;align-items:center;width:100%}
+  .row-ctrl + .row-ctrl{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line)}
+  .grp-lbl{font-size:11.5px;font-weight:700;color:#4a5470;background:#eef2fb;padding:2px 7px;border-radius:6px}
+  button{border:1px solid #cfd7e6;background:#fff;color:var(--ink);
+    padding:4px 9px;border-radius:8px;cursor:pointer;font-size:12px;transition:.12s}
+  button:hover{background:#f1f5ff;border-color:#9db4e8}
+  button.primary{background:var(--a);border-color:var(--a);color:#fff}
+  button.primary:hover{background:#255ed6}
+  button.active{background:#eef3ff;border-color:var(--a);color:#234db8;font-weight:600}
+  button.mini{padding:2px 7px;font-size:11.5px;border-radius:6px}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  select,input[type=number]{border:1px solid #cfd7e6;border-radius:7px;padding:3px 6px;background:#fff;font-size:12px;font-family:var(--mono)}
+  input[type=number]{width:70px}
+  input[type=number].xs{width:54px}
+  label.chk{display:flex;align-items:center;gap:4px;color:#3d4763;font-size:12px;cursor:pointer;user-select:none}
+  label.fld{display:flex;align-items:center;gap:4px;color:var(--muted);font-size:12px}
+  .sep{width:1px;height:18px;background:var(--line);margin:0 2px}
+  main{padding:4px 22px 44px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:12px 14px;margin:12px 0}
+  .panel h2{font-size:14px;margin:0 0 8px;color:#303a52;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .panel h2 .hint-r{font-size:12px;font-weight:400;color:var(--muted)}
+  details.glossary summary{cursor:pointer;font-weight:700;font-size:14px;color:#234db8;user-select:none}
+  .g-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:8px;margin-top:10px}
+  .g-card{background:#f8fafd;border:1px solid var(--line);border-left:4px solid var(--a);border-radius:9px;padding:8px 10px;font-size:12.5px}
+  .g-card b{display:block;margin-bottom:2px;color:#1b2333}
+  .g-card .subc{color:#4a5470;font-size:12px;line-height:1.5}
+  .narration{background:linear-gradient(90deg,#f0f5ff,#fafcff);border:1px solid #cddbfe;border-left:5px solid var(--a);
+    border-radius:10px;padding:9px 13px;margin:10px 0;font-size:13px;color:#1f2c4d}
+  .narration.warn{background:linear-gradient(90deg,#fff5f5,#fffafa);border-color:#fecaca;border-left-color:var(--d);color:#7f1d1d}
+  .narration.pink{background:linear-gradient(90deg,#fdf2f8,#fffafc);border-color:#fbcfe8;border-left-color:var(--pink);color:#831843}
+  .cols{display:grid;grid-template-columns:285px minmax(290px,1fr) minmax(380px,1.3fr);
+    gap:0 14px;align-items:start}
+  @media (max-width:1180px){.cols{grid-template-columns:1fr 1fr}}
+  @media (max-width:780px){.cols{grid-template-columns:1fr}}
+  .kv{display:flex;justify-content:space-between;gap:10px;padding:3px 0;
+    border-bottom:1px dashed #eef1f7;font-size:12.5px}
+  .kv:last-of-type{border-bottom:none}
+  .kv span{color:var(--muted)}
+  .kv b{font-family:var(--mono);font-weight:600;font-size:12px}
+  .note{color:var(--muted);font-size:12px;margin-top:8px;line-height:1.5}
+  .task{border:1px solid var(--line);border-left:4px solid #999;border-radius:10px;
+    padding:8px 10px;margin:8px 0;background:#fbfcff}
+  .thead{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+  .dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+  .chip{margin-left:auto;font-size:11px;color:#fff;background:#8a93a8;
+    border-radius:20px;padding:1px 8px}
+  .log{max-height:420px;overflow:auto;font-size:12px;padding-right:4px}
+  .li{border-left:3px solid #d7ddea;padding:4px 8px;margin:4px 0;background:#fafbfe;border-radius:4px}
+  .li .lt{font-weight:600;color:#2a3350}
+  .li .tt{font-family:var(--mono);color:#8a93a8;font-weight:500;margin-right:6px}
+  .li .ld{color:#4a5470;font-family:var(--mono);font-size:11.5px;line-height:1.5;margin-top:2px}
+  .li.tick{border-left-color:#7aa2f7}
+  .li.wake{border-left-color:var(--c)}
+  .li.hit{border-left-color:var(--pink);background:#fff5fa}
+  .li.delay{border-left-color:var(--d);background:#fff6f6}
+  .li.evict{border-left-color:var(--p);background:#f9f6ff}
+  .li.imm{border-left-color:#0ea5a4}
+  .li.sw{border-left-color:#b0b9cc}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:4px}
+  .kpi{background:#f8fafd;border:1px solid var(--line);border-radius:9px;padding:7px 10px}
+  .kpi .k{font-size:11.5px;color:var(--muted)}
+  .kpi .v{font-family:var(--mono);font-size:15px;font-weight:700;margin-top:2px}
+  .kpi .s{font-size:11px;color:var(--muted);font-family:var(--mono);margin-top:2px}
+  .kpi.alert{border-color:#fca5a5;background:#fff6f6}
+  .kpi.alert .v{color:#b91c1c}
+  .mono{font-family:var(--mono);font-size:12px;background:#f0f3fa;padding:1px 5px;border-radius:5px}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}
+  th,td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:right;font-family:var(--mono)}
+  th:first-child,td:first-child{text-align:left;font-family:inherit}
+  th:last-child,td:last-child{text-align:center}
+  th{background:#f8fafd;color:#303a52;font-weight:600}
+  tr.hl{background:#fff8eb}
+  .legend ol{margin:6px 0 0 18px;padding:0}
+  .legend li{margin:5px 0;color:#3d4763;font-size:12.5px}
+  .pill{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:#4a5470;margin-right:10px}
+  .sw-box{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .micro-nav{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px;padding:6px 9px;background:#f8fafd;border:1px solid var(--line);border-radius:9px}
+  .micro-nav select{max-width:340px;font-size:11.5px;padding:2px 6px}
+  .micro-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+  .micro-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:8px}
+  .micro-box{background:#f8fafd;border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12px}
+  .micro-box span{color:var(--muted);display:block;font-size:11px}
+  .micro-box b{font-family:var(--mono);font-size:12.5px}
+  .micro-note{margin-top:8px;padding:8px 11px;border-radius:8px;background:#fdf2f8;border:1px solid #fbcfe8;border-left:4px solid var(--pink);font-size:12.5px;color:#701a45;line-height:1.55}
+  .micro-note.flash{background:#f5f3ff;border-color:#ddd6fe;border-left-color:var(--p);color:#4c1d95}
+  .micro-note.demo{background:#eff6ff;border-color:#bfdbfe;border-left-color:var(--a);color:#1e3a8a}
+  .tl-scroll-bar{display:flex;gap:8px;align-items:center;margin-top:8px;padding:6px 10px;background:#f8fafd;border:1px solid var(--line);border-radius:8px;font-size:11.5px;color:#4a5470}
+  .tl-scroll-bar input[type=range]{flex:1;min-width:140px;accent-color:var(--a);cursor:pointer}
+  .tl-scroll-bar input[type=range]:disabled{opacity:.45;cursor:not-allowed}
+  .tl-bound{font-family:var(--mono);font-size:11px;color:var(--muted);min-width:44px}
+  .tl-win{font-family:var(--mono);font-size:11px;color:#2a3350;white-space:nowrap}
+</style>
+</head>
+<body>
+<header>
+  <h1>Puzzle 003 · <span class="mono">DELAY_DEQUEUE</span>（延迟退房）相位悬崖与工时存折交互仿真器</h1>
+  <div class="sub">
+    代码基线 <span class="mono">hist-003-bad/kernel/sched/fair.c</span>（16 vCPU → <span class="mono">base_slice = 2800 µs</span>，1 ms 闹钟 <span class="mono">tick</span>，<span class="mono">nanosleep</span> 弹性延迟 <span class="mono">slack ≈ 55 µs</span>）·
+    完整纳入最新 <span class="mono">share/003/out</span>（3 µs 悬崖三稳态）与全部 9 组实测对照
+  </div>
+</header>
+
+<div class="controls">
+  <div class="row-ctrl">
+    <span class="grp-lbl">① 10000/10000 三微秒悬崖</span>
+    <button data-preset="s10000a">节拍A · out/on-1 (4周期延迟)</button>
+    <button data-preset="s10000b">节拍B · out/on-2 (全正0%)</button>
+    <button data-preset="s10000c">节拍C · out/off-2 (晚3µs塌陷)</button>
+    <span class="grp-lbl">② 改 sleep</span>
+    <button data-preset="s9000">10000/9000 (假余额0%)</button>
+    <button data-preset="s9500" class="active">10000/9500 (6周期锯齿)</button>
+  </div>
+  <div class="row-ctrl">
+    <span class="grp-lbl">③ 改 burn</span>
+    <button data-preset="b9000">9000/10000 (半锁相)</button>
+    <button data-preset="b9500a">9500/10000 态A (run1/3)</button>
+    <button data-preset="b9500b">9500/10000 态B (run2=67.8%)</button>
+    <span class="grp-lbl">④ 短 burn 绝杀</span>
+    <button data-preset="b1000">1000/10000 run1 (阶梯)</button>
+    <button data-preset="b1000s">1000/10000 超级环 (3倍杠杆)</button>
+  </div>
+  <div class="row-ctrl">
+    <button id="btnReset">⟲ 重置</button>
+    <button id="btnUndo" title="撤回上一步操作 (Ctrl+Z)" disabled>↩ 撤回</button>
+    <button id="btnStepEv" class="primary">单事件步进</button>
+    <button id="btnStepCyc">单周期 (+1 cycle)</button>
+    <button id="btnRun30">连跑 30 周期</button>
+    <button id="btnPlay">▶ 播放</button>
+    <select id="selSpeed">
+      <option value="420">慢</option>
+      <option value="160" selected>中</option>
+      <option value="45">快</option>
+    </select>
+    <span class="sep"></span>
+    <label class="fld" title="delayed_sleeper 醒着忙等的墙钟时间 (us)">burn(µs)<input type="number" id="inBurn" value="10000" step="500" min="100" max="50000"></label>
+    <label class="fld" title="nanosleep 请求睡眠时间 (us)">sleep(µs)<input type="number" id="inSleep" value="9500" step="500" min="100" max="50000"></label>
+    <label class="fld" title="timer_slack 弹性延迟 (实测约 51..58 us)；在 10000/10000 下把 55 改成 58 可体验 3us 悬崖">slack(µs)<input type="number" id="inSlack" class="xs" value="55" step="1" min="0" max="100"></label>
+    <label class="fld" title="第 1 次唤醒落在 tick 后多少微秒 (0..999)">初相(µs)<input type="number" id="inPhi" class="xs" value="568" step="1" min="0" max="999"></label>
+    <button id="btnApply">应用参数</button>
+  </div>
+  <div class="row-ctrl">
+    <label class="chk" title="透支着睡觉时留树等待还清再退房"><input type="checkbox" id="chkDelay" checked> <span class="mono">DELAY_DEQUEUE</span></label>
+    <label class="chk" title="幽灵补摘退房时把超调正余额清零"><input type="checkbox" id="chkZero" checked> <span class="mono">DELAY_ZERO</span></label>
+    <label class="chk" title="刚上CPU给2.8ms免打扰护身符"><input type="checkbox" id="chkParity" checked> <span class="mono">RUN_TO_PARITY</span></label>
+    <label class="chk" title="child 每1ms在tick后[28..65us]闪现CPU2拉低平均线"><input type="checkbox" id="chkChild" checked> <span class="mono">child</span> [28..65µs]闪现注入假余额</label>
+    <label class="chk" title="50us弹性区间若跨过整毫秒tick则合并唤醒"><input type="checkbox" id="chkCoalesce" checked> <span class="mono">hrtimer</span> 合并到 tick</label>
+    <span class="sep"></span>
+    <label class="fld">观测口径
+      <select id="selTree">
+        <option value="bad" selected>坏树（仅彻底退房sleeping→local；真排队与幽灵占坑→remote）</option>
+        <option value="good">好树（退房sleeping与幽灵占坑→local，tick可补摘）</option>
+      </select>
+    </label>
+  </div>
+</div>
+
+<main>
+  <section class="panel">
+    <details class="glossary" open>
+      <summary>📖 零门槛白话词典（先把这 6 张卡片看懂，下面曲线一秒通透 · 点击可折叠）</summary>
+      <div class="g-grid">
+        <div class="g-card" style="border-left-color:var(--a)">
+          <b>1. 工时存折 <span class="mono">lag = V − v</span></b>
+          <div class="subc"><code>v</code> 是个人已干工时（<code>vruntime</code>），<code>V</code> 是全队平均工时线。<b><code>lag &gt; 0</code> = 有正余额</b>（内核欠你 CPU，合格）；<b><code>lag &lt; 0</code> = 透支超前</b>（你欠全队，不合格）。</div>
+        </div>
+        <div class="g-card" style="border-left-color:var(--d)">
+          <b>2. 幽灵床位 <span class="mono">sched_delayed (ret=-1)</span></b>
+          <div class="subc"><b>铁律：只有“透支着睡觉”（<code>lag &lt; 0</code>）才触发延迟出队</b>！人睡了但树上床位不退，直到别人干活把平均线推过去、帮你还清债才退房（<code>DELAY_ZERO</code> 顺手把多还的清零）。</div>
+        </div>
+        <div class="g-card" style="border-left-color:var(--b)">
+          <b>3. 2.8 ms 饭票 + 1 ms 闹钟量子化</b>
+          <div class="subc">16 核单次时间片 <code>2.8 ms</code>，但每 <code>1 ms</code> 闹钟（<code>tick</code>）才查一次票：闹钟后起步跑 <code>3.00 ms</code>；闹钟前 <code>0.43 ms</code> 起步要熬 4 次闹钟变成 <code>3.43 ms</code>，多干活就亏余额。</div>
+        </div>
+        <div class="g-card" style="border-left-color:var(--p)">
+          <b>4. 免打扰护身符与 3 倍杠杆 <span class="mono">RUN_TO_PARITY</span></b>
+          <div class="subc">任务上台就发一张 <code>2.8 ms</code> 护身符。<code>D</code> 哪怕只透支 <code>−39 µs</code> 入睡，没人打断 <code>W</code>，<code>W</code> 攥着护身符跑满整片 <code>2~3 ms</code> 才帮 <code>D</code> 补办退房，把幽灵窗口放大几十倍！</div>
+        </div>
+        <div class="g-card" style="border-left-color:var(--pink)">
+          <b>5. 报时鸟 <span class="mono">child</span> 闪现注入假余额</b>
+          <div class="subc"><code>CONFIG_PREEMPT_LAZY</code> 让 <code>child</code> 每到 <code>tick + 28..65 µs</code> 带着 <code>−11.2 ms</code> 工时闪现 CPU2。若 <code>D</code> 此刻醒来，<code>child</code> 一走就给 <code>D</code> 凭空塞一笔 <code>+2800 + 0.75·vlag</code> 天降假余额！</div>
+        </div>
+        <div class="g-card" style="border-left-color:var(--c)">
+          <b>6. 3 微秒悬崖与对照组塌陷（解释最新 <span class="mono">out</span>）</b>
+          <div class="subc"><code>10000/10000</code> 醒在 <code>+64 µs</code>（撞上 <code>child</code>）与 <code>+67 µs</code>（刚好错过）只差 <b>3 µs</b>！错过假余额会跌进多一轮排队（<code>runnable</code> 暴涨），把 <code>off</code> 基线自己砸塌到 <code>68%</code>，掩盖了真实信号。</div>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <div class="narration" id="narration">加载中…</div>
+
+  <section class="panel">
+    <h2>
+      <span>统计仪表盘（仿真窗口累计）</span>
+      <span class="hint-r" id="presetDesc"></span>
+    </h2>
+    <div class="kpis" id="kpis"></div>
+  </section>
+
+  <section class="panel">
+    <h2>
+      <span><b style="color:var(--a)">D (delayed_sleeper)</b> 跨周期工时存折 <span class="mono">lag</span> 轨迹（两条线都是 D 自己：醒来时 vs 入睡时）</span>
+      <span class="hint-r">统一配色：蓝=<b style="color:var(--a)">D</b> · 橙=<b style="color:var(--b)">W</b> · 洋红/紫=<b style="color:var(--pink)">C</b> · 绿=<b style="color:var(--c)">平均线V</b></span>
+    </h2>
+    <div style="margin-bottom:6px;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center">
+      <span class="pill"><svg width="24" height="10" style="vertical-align:middle"><line x1="0" y1="5" x2="24" y2="5" stroke="#0284c7" stroke-width="2" stroke-dasharray="5 2"/><circle cx="12" cy="5" r="3" fill="#fff" stroke="#0284c7" stroke-width="1.6"/></svg>D 醒来余额 (wakeLag)</span>
+      <span class="pill"><svg width="24" height="10" style="vertical-align:middle"><line x1="0" y1="5" x2="24" y2="5" stroke="#2f6fed" stroke-width="2.4"/><circle cx="12" cy="5" r="3.4" fill="#2f6fed"/></svg>D 入睡余额 (sleepLag · 决定是否触发延迟退房)</span>
+      <span class="pill"><span class="sw-box" style="background:#db2777;border-radius:50%"></span>撞上 C (child) 领假余额</span>
+      <span class="pill"><span class="sw-box" style="background:#d9383a;border-radius:50%"></span>透支入睡触发延迟退房 (ret=-1)</span>
+    </div>
+    <div id="lagChart"></div>
+  </section>
+
+  <section class="panel">
+    <h2>
+      <span>CPU2 微秒级双轨时间线</span>
+      <span class="hint-r">
+        视野：
+        <button class="mini zoom-btn" data-span="25000">25ms</button>
+        <button class="mini zoom-btn active" data-span="40000">40ms</button>
+        <button class="mini zoom-btn" data-span="80000">80ms</button>
+        <span id="tlHint" style="margin-left:8px"></span>
+      </span>
+    </h2>
+    <div style="margin-bottom:6px">
+      <span class="pill"><span class="sw-box" style="background:#2f6fed"></span>D 正在跑 (running)</span>
+      <span class="pill"><span class="sw-box" style="background:#f59e0b"></span>D 醒着真排队 (runnable → remote)</span>
+      <span class="pill"><span class="sw-box" style="background:#d9383a"></span>D 幽灵占坑 (sched_delayed → 坏树 remote)</span>
+      <span class="pill"><span class="sw-box" style="background:#dbe2ef"></span>D 彻底退房睡觉 (sleeping → local)</span>
+      <span class="pill"><span class="sw-box" style="background:#e07b00"></span>W (waker) 正在跑</span>
+      <span class="pill"><span class="sw-box" style="background:#a78bfa"></span>child 常规 1ms 闪现 (~32µs, local)</span>
+      <span class="pill"><span class="sw-box" style="background:#db2777;border-radius:50%"></span>撞上 child 闪现</span>
+    </div>
+    <div id="timeline"></div>
+    <div class="tl-scroll-bar">
+      <span class="tl-bound" id="tlMinLbl">0.0ms</span>
+      <input type="range" id="tlScroll" min="40000" max="40000" step="500" value="40000" disabled title="拖动横向滑动条查看更早或更晚的时间线">
+      <span class="tl-bound" id="tlMaxLbl">40.0ms</span>
+      <span class="tl-win" id="tlWinLbl">视窗 0.0–40.0ms</span>
+      <button class="mini active" id="btnTlLatest" title="锁定跟随仿真最新时刻">跟随最新</button>
+    </div>
+  </section>
+
+  <section class="panel" id="microPanel">
+    <h2>
+      <span>🔬 <span class="mono">child</span> 闪现 / 撞车 4 拍微秒慢放显微镜（<span class="mono">vruntime</span> 数轴看清 −5.6ms 怎么变出 +2.8ms 假余额）</span>
+      <span class="hint-r" id="microMeta"></span>
+    </h2>
+    <div class="micro-nav">
+      <button class="mini active" id="btnMicroFilterAll">全部闪现 (0)</button>
+      <button class="mini" id="btnMicroFilterCol">仅看撞车 (0)</button>
+      <span class="sep"></span>
+      <button class="mini" id="btnMicroEvPrev">◀ 上一次</button>
+      <select id="selMicroEvent" title="选择任意一次 child 闪现或撞车记录"></select>
+      <button class="mini" id="btnMicroEvNext">下一次 ▶</button>
+      <button class="mini active" id="btnMicroLatest" title="自动跟随仿真最新发生的闪现或撞车">跟随最新</button>
+      <span class="sep"></span>
+      <button class="mini" id="btnMicroDemo" style="display:none">查看典型撞车示例 (vlag=+1000µs)</button>
+      <button class="mini" id="btnMicroGo9000" style="display:none">切到 10000/9000 看撞车</button>
+      <button class="mini" id="btnMicroExitDemo" style="display:none">返回实景</button>
+    </div>
+    <div class="micro-bar">
+      <button class="mini micro-step active" data-frame="1">① +0µs 闪前（仅 W）</button>
+      <button class="mini micro-step" data-frame="2">② +35µs C 落地（V 左移 −5.6ms）</button>
+      <button class="mini micro-step" data-frame="3">③ +69µs D 趁低入队（三人平均）</button>
+      <button class="mini micro-step" data-frame="4">④ +81µs C 撤离（V 弹回 → D 暴涨）</button>
+      <span class="sep"></span>
+      <button class="mini" id="btnMicroPrev">◀ 上一拍</button>
+      <button class="mini" id="btnMicroNext">下一拍 ▶</button>
+      <button class="mini primary" id="btnMicroPlay">▶ 自动慢放 4 拍</button>
+    </div>
+    <div id="microAxis"></div>
+    <div class="micro-stats" id="microStats"></div>
+    <div class="micro-note" id="microNote"></div>
+  </section>
+
+  <div class="cols">
+    <section class="panel">
+      <h2>CPU2 <span class="mono">cfs_rq</span> 与计数器快照</h2>
+      <div id="rq"></div>
+    </section>
+    <section class="panel">
+      <h2>三方实体存折（当前瞬间）</h2>
+      <div id="tasks"></div>
+    </section>
+    <section class="panel">
+      <h2>事件日志 · 机制触发过程</h2>
+      <div id="log" class="log"></div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <h2>全部 9 组实测 Trace 对照表（含最新 <span class="mono">share/003/out</span> · 点右侧按钮直接加载对应仿真）</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>实测目录 / 运行 (burn / sleep µs)</th>
+          <th>off local%</th>
+          <th>on local%</th>
+          <th>on − off</th>
+          <th>透支入睡 ret=-1</th>
+          <th>child 撞车率</th>
+          <th>入睡 lag (DEL / IMM)</th>
+          <th>幽灵中位时长</th>
+          <th>真排队 runnable</th>
+          <th>联动仿真</th>
+        </tr>
+      </thead>
+      <tbody id="refTable"></tbody>
+    </table>
+  </section>
+
+  <section class="panel legend">
+    <h2>手把手 4 步推理玩法（建议按顺序亲手点一遍）</h2>
+    <ol>
+      <li><b>亲眼见证 <span class="mono">10000/10000</span> 的“3 微秒悬崖”（解释最新 <span class="mono">out</span>）</b>：依次点顶部 <code>节拍A</code>（看到 <code>24%</code> 触发、<code>diff ≈ −3.6pp</code>）→ <code>节拍B</code>（连续两次撞 <code>child</code>，<code>0%</code> 触发）→ <code>节拍C</code>（仅仅把 <code>slack</code> 从 <code>55</code> 调大 <b>3 µs</b> 到 <code>58</code>，<code>enableChild</code> 依然开着！瞬间 <code>hit=0%</code>、<code>runnable</code> 涨到 <code>27.4%</code>、<code>off</code> 自己跌到 <code>62.1%</code>）。这就看穿了为什么重跑 <code>out</code> 的 <code>on − off</code> 被基线塌陷洗成了 <code>~1%</code>！</li>
+      <li><b>看清 <span class="mono">10000/9000</span> 为什么 0% 触发</b>：点 <code>10000/9000</code> 连跑 30 周期，观察粉大点（<code>C</code> 假余额）每次把青蓝虚线（<code>D</code> 醒来）托在 <code>+3700 µs</code>，入睡深蓝点稳停在 <code>+1300 µs</code>。取消勾选 <code>child 闪现</code> 再跑 30 周期，会看到假余额消失、<code>off</code> 跌回 <code>60%</code>，再把 <code>sleep</code> 改成 <code>9500</code> 打破整毫秒锁相，深蓝点立刻跌穿红线变成红大点！</li>
+      <li><b>看懂 <span class="mono">1000/10000</span> 的“单片阶梯 + 3 倍杠杆”</b>：点 <code>1000/10000 run1</code> 与 <code>超级环</code>，前 6 轮以 <code>−500 µs/轮</code> 下楼梯，跨零后仅透支几十微秒就撬出 <code>2.6~2.9 ms</code> 红色幽灵床位（比 <code>1 ms</code> burn 本身还长近 3 倍）；勾掉 <code>RUN_TO_PARITY</code> 对比，立刻明白这根杠杆是谁撑起来的。</li>
+      <li><b>回到 Puzzle 003 任务二自主破案</b>：结合实测表与仿真时间线中“坏树下 <code>runnable</code> 和 <code>sched_delayed</code> 都是 <code>0% local</code>，好树下 <code>sched_delayed</code> 变回 <code>100% local</code>”的证据，去排查唤醒选核代码里究竟是谁把“幽灵床位”错算进了活跃任务。</li>
+    </ol>
+  </section>
+</main>
+
+<script>
+"use strict";
+
+const BASE_SLICE = 2800;     // 16 vCPU log scaling: 700us * 4 = 2800 us
+const TICK = 1000;           // HZ=1000 -> 1000 us
+const LAG_LIMIT = 5600;      // 2 * base_slice
+const CHILD_WIN_LO = 28;     // child arrives ~28..35 us after tick
+const CHILD_WIN_HI = 65;     // child leaves ~55..65 us after tick
+const CHILD_DROP = 5600;     // child placed at v_W - 11200 => drops V by 5600 us
+const SYSCALL_OH = 9;        // sleep/wakeup syscall overhead ~9 us
+
+const PRESETS = {
+  s10000a: { burn: 10000, sleep: 10000, phi0: 64,  vlag0: 930,  slack: 55, child: true,  delay: true,
+    desc: "节拍A (out/on-1 态)：sub=+64µs 撞进 child 尾巴，4 周期循环触发延迟出队 (~24%, sLagD≈-164µs)" },
+  s10000b: { burn: 10000, sleep: 10000, phi0: 61,  vlag0: 200,  slack: 55, child: true,  delay: true,
+    desc: "节拍B (out/on-2 态)：3 周期内连续 2 次撞上 child，余额恒正 (+136..+503µs)，几乎 0% 触发" },
+  s10000c: { burn: 10000, sleep: 10000, phi0: 67,  vlag0: 235,  slack: 58, child: true,  delay: false,
+    desc: "节拍C (out/off-2 态)：仅晚 3µs (sub=+67µs) 擦身错过 child！锁进 22ms 三片态，runnable 暴涨砸塌 off 基线" },
+  s9000:   { burn: 10000, sleep: 9000,  phi0: 55,  vlag0: 1000, slack: 55, child: true,  delay: true,
+    desc: "10000/9000：20ms 完美锁相，100% 撞车领 +3.5ms 假余额，入睡停在 +1300µs，0% 触发" },
+  s9500:   { burn: 10000, sleep: 9500,  phi0: 568, vlag0: 933,  slack: 55, child: true,  delay: true,
+    desc: "10000/9500：半毫秒避开 child，首片拉长到 3.43ms (vs 3.00ms)，每轮掉 -217µs 构成 6 周期锯齿" },
+  b9000:   { burn: 9000,  sleep: 10000, phi0: 50,  vlag0: 480,  slack: 55, child: true,  delay: true,
+    desc: "9000/10000：20ms 半锁相，约 11% 边缘掉入负余额" },
+  b9500a:  { burn: 9500,  sleep: 10000, phi0: 50,  vlag0: 330,  slack: 55, child: true,  delay: true,
+    desc: "9500/10000 态A (run1/3)：19.6ms 交替，D 跑 2 片 + W 跑 1 片，delayed~18%，runnable~20%" },
+  b9500b:  { burn: 9500,  sleep: 10000, phi0: 67,  vlag0: 197,  slack: 58, child: true,  delay: true,
+    desc: "9500/10000 态B (run2=67.8% 分岔)：晚 3µs 避开 child 跳入 22ms 三片态，runnable 飙升至 ~27%" },
+  b1000:   { burn: 1000,  sleep: 10000, phi0: 130, vlag0: 2640, slack: 55, child: true,  delay: true,
+    desc: "1000/10000 (run1 态)：burn < 2800µs 单片不回血，-500µs/轮阶梯下楼，偶遇 child 重置，diff~-4pp" },
+  b1000s:  { burn: 1000,  sleep: 10000, phi0: 59,  vlag0: 462,  slack: 55, child: false, delay: true,
+    desc: "1000/10000 (超级环·无 child 干扰)：3 轮 2 次触发 ret=-1，RUN_TO_PARITY 杠杆撑满 2.9ms 幽灵床位" }
+};
+
+const REF_ROWS = [
+  ["out (重跑 10000/10000 · run1)", "71.9%", "70.0%", "−1.9pp", "18.7%", "53.5%", "−163 / +488 µs", "2918 µs", "19.6%", "s10000a"],
+  ["out (重跑 10000/10000 · run2 倒挂)", "68.2%", "71.3%", "+3.1pp", "3.5%", "61.8% / 23.2%", "−161 / +249 µs", "2925 µs", "18.9% vs 23.8%", "s10000c"],
+  ["out (重跑 10000/10000 · run3)", "69.6%", "70.2%", "+0.6pp", "16.0%", "54.6%", "−163 / +452 µs", "2911 µs", "19.5%", "s10000a"],
+  ["out-bad-sleep-10000 (10000/10000)", "73.0%", "70.5%", "−2.5pp", "8.8%", "58%", "−168 / +304 µs", "2921 µs", "20.0%", "s10000a"],
+  ["out-good-sleep-10000 (好树对照)", "73.2%", "73.2%", "0.0pp", "11.1%", "59%", "−164 / +272 µs", "986 µs", "19.2%", "s10000a"],
+  ["out-bad-sleep-9500 (10000/9500)", "63.2%", "60.5%", "−2.7pp", "15.9%", "0%", "−938 / +498 µs", "2425 µs", "27.4%", "s9500"],
+  ["out-bad-sleep-9000 (10000/9000)", "76.2%", "76.3%", "+0.1pp", "0.0%", "96%", "— / +1328 µs", "—", "15.6%", "s9000"],
+  ["out-bad-burn-9000-sleep-10000", "74.4%", "73.2%", "−1.2pp", "10.7%", "56%", "−397 / +477 µs", "2912 µs", "18.0%", "b9000"],
+  ["out-bad-burn-9500-sleep-10000 (run1)", "72.1%", "70.8%", "−1.3pp", "18.2%", "41%", "−589 / +332 µs", "1845 µs", "19.9%", "b9500a"],
+  ["out-bad-burn-9500-sleep-10000 (run2)", "72.1%", "67.8%", "−4.3pp", "8.8%", "63%", "−701 / +310 µs", "3423 µs", "23.2%", "b9500b"],
+  ["out-bad-burn-1000-sleep-10000 (run1)", "98.7%", "94.8%", "−3.9pp", "14.7%", "14%", "−16 / +1202 µs", "2581 µs", "2.0%", "b1000"],
+  ["out-bad-burn-1000-sleep-10000 (run2)", "98.7%", "91.8%", "−6.9pp", "44.5%", "39%", "−64 / +639 µs", "2605 µs", "5.0%", "b1000s"]
+];
+
+let sim = null;
+let playTimer = null;
+let microTimer = null;
+let microFrame = 4;
+let microFilter = "all";
+let microSelectedSeq = null;
+let useMicroDemo = false;
+let currentPresetKey = "s9500";
+let tlSpanUs = 40000;
+let tlViewEndUs = null;
+const undoStack = [];
+const MAX_UNDO = 80;
+
+function cloneSim(s) {
+  const currRole = s.curr === s.D ? "D" : (s.curr === s.W ? "W" : null);
+  const copy = JSON.parse(JSON.stringify({
+    cfg: s.cfg, t: s.t, nextTick: s.nextTick,
+    D: s.D, W: s.W, currRole,
+    cycleSeq: s.cycleSeq, cycles: s.cycles, curCycle: s.curCycle,
+    segments: s.segments, wSegments: s.wSegments,
+    childMarks: s.childMarks, childFlashes: s.childFlashes,
+    childFlashCount: s.childFlashCount, collisionCount: s.collisionCount,
+    microSeq: s.microSeq, microEvents: s.microEvents, collisions: s.collisions,
+    lastCollision: s.lastCollision,
+    log: s.log,
+    lastNarrative: s.lastNarrative,
+    timeInState: s.timeInState, wakesSample: s.wakesSample
+  }));
+  copy.curr = copy.currRole === "D" ? copy.D : (copy.currRole === "W" ? copy.W : null);
+  delete copy.currRole;
+  return copy;
+}
+
+function pushUndo() {
+  if (!sim) return;
+  undoStack.push({ sim: cloneSim(sim), presetKey: currentPresetKey });
+  if (undoStack.length > MAX_UNDO) undoStack.shift();
+}
+
+function updateUndoBtn() {
+  if (typeof document === "undefined") return;
+  const b = document.getElementById("btnUndo");
+  if (!b) return;
+  b.disabled = undoStack.length === 0;
+  b.textContent = undoStack.length ? `↩ 撤回 (${undoStack.length})` : "↩ 撤回";
+}
+
+function syncControlsFromSim() {
+  if (typeof document === "undefined" || !sim) return;
+  const c = sim.cfg;
+  document.getElementById("inBurn").value = c.burnUs;
+  document.getElementById("inSleep").value = c.sleepUs;
+  document.getElementById("inSlack").value = c.slackUs;
+  document.getElementById("inPhi").value = c.phi0;
+  document.getElementById("chkDelay").checked = !!c.enableDelayDequeue;
+  document.getElementById("chkZero").checked = !!c.enableDelayZero;
+  document.getElementById("chkParity").checked = !!c.enableParity;
+  document.getElementById("chkChild").checked = !!c.enableChild;
+  document.getElementById("chkCoalesce").checked = !!c.enableCoalesce;
+  document.getElementById("selTree").value = c.treeMode || "bad";
+  const p = PRESETS[currentPresetKey];
+  document.getElementById("presetDesc").textContent = p ? p.desc : "自定义参数";
+  document.querySelectorAll("[data-preset]").forEach(b => b.classList.toggle("active", b.dataset.preset === currentPresetKey));
+}
+
+function undo() {
+  if (!undoStack.length) return;
+  stopPlay();
+  const snap = undoStack.pop();
+  sim = snap.sim;
+  currentPresetKey = snap.presetKey;
+  syncControlsFromSim();
+  renderAll();
+}
+
+function clamp(x, lo, hi) { return Math.max(lo, Math.min(hi, x)); }
+
+function defaultConfig() {
+  return {
+    burnUs: 10000,
+    sleepUs: 9500,
+    slackUs: 55,
+    phi0: 568,
+    vlag0: 933,
+    enableDelayDequeue: true,
+    enableDelayZero: true,
+    enableParity: true,
+    enableChild: true,
+    enableCoalesce: true,
+    treeMode: "bad"
+  };
+}
+
+function createSim(cfg) {
+  return {
+    cfg: Object.assign(defaultConfig(), cfg || {}),
+    t: 0,
+    nextTick: TICK,
+    D: {
+      name: "D (delayed_sleeper)",
+      v: 0, d: BASE_SLICE, vlag: (cfg && cfg.vlag0 != null) ? cfg.vlag0 : 933,
+      protect: false, onRq: false, delayed: false,
+      state: "sleeping",
+      burnStart: null,
+      sleepStart: 0,
+      wakeAt: (cfg && cfg.phi0 != null) ? cfg.phi0 : 568,
+      delayedStart: null
+    },
+    W: {
+      name: "W (bench_waker)",
+      v: 0, d: BASE_SLICE, vlag: 0,
+      protect: true, onRq: true,
+      state: "running"
+    },
+    curr: null,
+    cycleSeq: 0,
+    cycles: [],
+    curCycle: null,
+    segments: [],
+    wSegments: [],
+    childMarks: [],
+    childFlashes: [],
+    childFlashCount: 0,
+    collisionCount: 0,
+    microSeq: 0,
+    microEvents: [],
+    collisions: [],
+    lastCollision: null,
+    log: [],
+    lastNarrative: { cls: "", text: "刚初始化：W 正在运行，D 正在睡觉等待首次唤醒。" },
+    timeInState: { running: 0, runnable: 0, delayed: 0, sleeping: 0 },
+    wakesSample: { badLocal: 0, badTotal: 0, goodLocal: 0, goodTotal: 0, offLocal: 0, offTotal: 0 }
+  };
+}
+
+function initSim(cfg) {
+  const s = createSim(cfg);
+  s.curr = s.W;
+  pushLog(s, "sw", "初始化 CPU2",
+    `base_slice=${BASE_SLICE}µs, tick=${TICK}µs, slack=${s.cfg.slackUs}µs; D 初始将于 t=${s.D.wakeAt}µs 唤醒 (vlag=${s.D.vlag}µs)`);
+  return s;
+}
+
+function pushLog(s, type, title, detail) {
+  s.log.push({ t: s.t, type, title, detail });
+  if (s.log.length > 260) s.log.shift();
+}
+
+function avgV(s) { return s.D.onRq ? 0.5 * (s.W.v + s.D.v) : s.W.v; }
+function lagOf(s, ent) { return avgV(s) - ent.v; }
+function eligible(s, ent) { return lagOf(s, ent) >= -1e-6; }
+
+function pushSegList(arr, state, start, end) {
+  if (end <= start) return;
+  const last = arr[arr.length - 1];
+  if (last && last.state === state && Math.abs(last.end - start) < 1e-6) last.end = end;
+  else {
+    arr.push({ state, start, end });
+    if (arr.length > 800) arr.shift();
+  }
+}
+
+function advanceTo(s, tNext) {
+  const dt = tNext - s.t;
+  if (dt < 0) return;
+  if (dt > 0) {
+    // 实测 on-nosleeper-1-trace：D 退房睡觉时，child+migration/2 每 1ms 在 CPU2 占 ~43us，W.v 推进速率约 0.957*dt
+    if (s.curr) s.curr.v += (s.curr === s.W && !s.D.onRq ? dt * 0.957 : dt);
+    s.timeInState[s.D.state] += dt;
+    pushSegList(s.segments, s.D.state, s.t, tNext);
+    pushSegList(s.wSegments, s.curr === s.W ? "running" : "waiting", s.t, tNext);
+    if (s.curCycle && s.D.state === "running") s.curCycle.cpuUs += dt;
+    s.t = tNext;
+  }
+}
+
+function computeWakeAt(s, tSleep) {
+  const soft = tSleep + s.cfg.sleepUs;
+  const hard = soft + s.cfg.slackUs;
+  if (s.cfg.enableCoalesce) {
+    const tTick = Math.ceil(soft / TICK) * TICK;
+    if (tTick >= soft && tTick <= hard) return tTick;
+  }
+  return hard;
+}
+
+function evictDelayed(s, reason) {
+  const D = s.D;
+  let vlag = clamp(lagOf(s, D), -LAG_LIMIT, LAG_LIMIT);
+  const rawLag = vlag;
+  if (s.cfg.enableDelayZero && vlag > 0) vlag = 0;
+  D.vlag = vlag;
+  const delDur = s.t - D.delayedStart;
+  D.delayed = false;
+  D.onRq = false;
+  D.state = "sleeping";
+  if (s.curCycle) {
+    s.curCycle.delayedUs = delDur;
+    s.curCycle.evictReason = reason;
+  }
+  s.lastNarrative = {
+    cls: "",
+    text: `W 跑完保护片（${reason}）顺手帮 D 办完幽灵退房：占了 ${delDur.toFixed(0)}µs 幽灵床位；DELAY_ZERO 把多出来的正余额 (${rawLag.toFixed(0)}µs) 清零成 vlag=${D.vlag.toFixed(0)}µs。`
+  };
+  pushLog(s, "evict",
+    `pick_task_fair() → DEQUEUE_DELAYED 补摘 D（${reason}）`,
+    `幽灵床位持续 ${delDur.toFixed(0)}µs；补摘时 lag=${rawLag.toFixed(0)}µs → DELAY_ZERO 后 vlag=${D.vlag.toFixed(0)}µs`);
+}
+
+function doSchedule(s, reason) {
+  const D = s.D, W = s.W;
+  if (!D.onRq) {
+    s.curr = W; W.state = "running"; W.protect = true;
+    return;
+  }
+  const c = s.curr;
+  const cElig = c ? eligible(s, c) : false;
+  if (s.cfg.enableParity && c && cElig && c.protect) return;
+
+  const eligW = eligible(s, W), eligD = eligible(s, D);
+  let next = null;
+  if (eligW && eligD) {
+    next = Math.abs(D.d - W.d) < 1e-6 ? (c === W ? D : W) : (D.d < W.d ? D : W);
+  } else if (eligD) next = D;
+  else if (eligW) next = W;
+  else next = (D.d <= W.d) ? D : W;
+
+  if (next === D && D.delayed) {
+    evictDelayed(s, reason);
+    s.curr = W; W.state = "running"; W.protect = true;
+    return;
+  }
+
+  if (next !== c) {
+    if (c === D && D.state === "running") D.state = "runnable";
+    if (c === W) W.state = "runnable";
+    s.curr = next;
+    next.state = "running";
+    next.protect = true;
+    if (next === D && s.curCycle) {
+      s.curCycle.slices += 1;
+      if (!s.curCycle.started) {
+        s.curCycle.started = true;
+        D.burnStart = s.t;
+      }
+    }
+    pushLog(s, "sw", `切换 ${c ? (c === D ? "D" : "W") : "idle"} → ${next === D ? "D" : "W"}（${reason}）`,
+      `D 余额=${lagOf(s, D).toFixed(0)}µs, D 剩片=${(D.d - D.v).toFixed(0)}µs, W 剩片=${(W.d - W.v).toFixed(0)}µs`);
+  }
+}
+
+function handleTick(s) {
+  const D = s.D, W = s.W;
+  if (s.curr === W) {
+    s.wakesSample.badTotal += 1;
+    s.wakesSample.goodTotal += 1;
+    let isLocalWake = false;
+    if (D.state === "sleeping") {
+      s.wakesSample.badLocal += 1;
+      s.wakesSample.goodLocal += 1;
+      s.wakesSample.offLocal += 1;
+      s.wakesSample.offTotal += 1;
+      isLocalWake = true;
+    } else if (D.state === "delayed") {
+      s.wakesSample.goodLocal += 1;
+      if (s.cfg.treeMode === "good") isLocalWake = true;
+    } else if (D.state === "runnable") {
+      s.wakesSample.offTotal += 1;
+    }
+    if (isLocalWake && s.cfg.enableChild) {
+      s.childFlashCount += 1;
+      s.childFlashes.push(s.t);
+      if (s.childFlashes.length > 400) s.childFlashes.shift();
+      s.microEvents.push({
+        seq: ++s.microSeq,
+        type: "flash",
+        tTick: s.t,
+        tEvent: s.t + 35,
+        tWake: null,
+        cycleIdx: null,
+        subTick: null,
+        wV: W.v,
+        cV: W.v - 2 * CHILD_DROP,
+        vlagOld: D.vlag,
+        dState: D.state,
+        wakeAt: D.wakeAt,
+        dV: null,
+        v1: W.v,
+        v2: W.v - CHILD_DROP,
+        v3: W.v - CHILD_DROP,
+        v4: W.v,
+        lag3: null,
+        lag4: null
+      });
+      if (s.microEvents.length > 200) s.microEvents.shift();
+    }
+    if (s.cfg.treeMode === "good" && D.delayed && eligible(s, D)) {
+      evictDelayed(s, "好树 wakee 留 CPU2 触发重调度");
+    }
+  }
+
+  const c = s.curr;
+  let resched = false;
+  if (c) {
+    if (c.v >= c.d - 1e-6) {
+      c.d = c.v + BASE_SLICE;
+      c.protect = false;
+      resched = true;
+    } else if (!c.protect && !eligible(s, c)) {
+      resched = true;
+    }
+  }
+
+  if (D.onRq && resched) doSchedule(s, "1ms 闹钟查票到期");
+  else if (!D.onRq) W.protect = true;
+}
+
+function handleWakeD(s) {
+  const D = s.D, W = s.W;
+  D.wakeAt = null;
+  const subTick = Math.round(s.t % TICK);
+
+  if (D.delayed) {
+    const rawLag = clamp(lagOf(s, D), -LAG_LIMIT, LAG_LIMIT);
+    D.delayed = false;
+    D.state = "runnable";
+    if (s.cfg.enableDelayZero && rawLag > 0) {
+      D.v = W.v; D.d = D.v + BASE_SLICE;
+    }
+    D.burnStart = null;
+    const wLag = lagOf(s, D);
+    s.curCycle = {
+      idx: ++s.cycleSeq, wakeT: s.t, subTick, childHit: false,
+      wakeLag: wLag, sleepLag: null, ret: null,
+      slices: 0, cpuUs: 0, wallUs: 0, delayedUs: 0, rde: true, started: false
+    };
+    pushLog(s, "wake", `requeue_delayed_entity(D) 未退房即唤醒`, `subTick=+${subTick}µs, wakeLag=${wLag.toFixed(0)}µs`);
+  } else {
+    const childHit = s.cfg.enableChild && (subTick >= CHILD_WIN_LO && subTick <= CHILD_WIN_HI);
+    const vlagOld = D.vlag;
+    const wV = W.v;
+    const cV = wV - 2 * CHILD_DROP;
+    if (childHit) {
+      D.v = (wV - CHILD_DROP) - 1.5 * vlagOld;
+      s.childMarks.push(s.t);
+      if (s.childMarks.length > 200) s.childMarks.shift();
+    } else {
+      D.v = wV - 2.0 * vlagOld;
+    }
+    D.d = D.v + BASE_SLICE;
+    D.onRq = true;
+    D.delayed = false;
+    D.state = "runnable";
+    D.burnStart = null;
+    const wLag = lagOf(s, D);
+    s.curCycle = {
+      idx: ++s.cycleSeq, wakeT: s.t, subTick, childHit,
+      wakeLag: wLag, sleepLag: null, ret: null,
+      slices: 0, cpuUs: 0, wallUs: 0, delayedUs: 0, rde: false, started: false
+    };
+    if (childHit) {
+      s.collisionCount += 1;
+      const v1 = wV;
+      const v2 = 0.5 * (wV + cV);
+      const v3 = (wV + cV + D.v) / 3;
+      const v4 = 0.5 * (wV + D.v);
+      const tTick = Math.floor(s.t / TICK) * TICK;
+      const lastEv = s.microEvents[s.microEvents.length - 1];
+      let colEv;
+      if (lastEv && lastEv.type === "flash" && Math.abs(lastEv.tTick - tTick) < 1e-6) {
+        Object.assign(lastEv, {
+          type: "collision",
+          tEvent: s.t,
+          tWake: s.t,
+          cycleIdx: s.curCycle.idx,
+          subTick,
+          wV,
+          cV,
+          vlagOld,
+          dState: D.state,
+          wakeAt: null,
+          dV: D.v,
+          v1, v2, v3, v4,
+          lag3: v3 - D.v,
+          lag4: v4 - D.v
+        });
+        colEv = lastEv;
+      } else {
+        colEv = {
+          seq: ++s.microSeq,
+          type: "collision",
+          tTick,
+          tEvent: s.t,
+          tWake: s.t,
+          cycleIdx: s.curCycle.idx,
+          subTick,
+          wV,
+          cV,
+          vlagOld,
+          dState: D.state,
+          wakeAt: null,
+          dV: D.v,
+          v1, v2, v3, v4,
+          lag3: v3 - D.v,
+          lag4: v4 - D.v
+        };
+        s.microEvents.push(colEv);
+        if (s.microEvents.length > 200) s.microEvents.shift();
+        s.childFlashCount += 1;
+        s.childFlashes.push(tTick);
+        if (s.childFlashes.length > 400) s.childFlashes.shift();
+      }
+      const colSnap = Object.assign({}, colEv);
+      s.collisions.push(colSnap);
+      if (s.collisions.length > 120) s.collisions.shift();
+      s.lastCollision = Object.assign({}, colEv);
+      s.lastNarrative = {
+        cls: "pink",
+        text: `第 #${s.curCycle.idx} 轮：D 在 tick 后 +${subTick}µs 醒来，撞进 child [28..65µs] 闪现窗口！child 一走，D 凭空获得 ${wLag.toFixed(0)}µs 假正余额。`
+      };
+      pushLog(s, "hit", `D 唤醒撞上 child 闪现窗口！(subTick=+${subTick}µs)`,
+        `大债主 child 拉低 V −5.6ms → D 凭空获得 wakeLag=${wLag.toFixed(0)}µs（上轮存折 ${vlagOld.toFixed(0)}µs）`);
+    } else {
+      s.lastNarrative = {
+        cls: "",
+        text: `第 #${s.curCycle.idx} 轮：D 在 tick 后 +${subTick}µs 醒来，避开了 child 窗口，工时存折原封不动恢复为 ${wLag.toFixed(0)}µs。`
+      };
+      pushLog(s, "wake", `D 唤醒入队 place_entity() (subTick=+${subTick}µs)`,
+        `避开 child 窗口 → 存折守恒 wakeLag=${wLag.toFixed(0)}µs（上轮 vlag=${D.vlag.toFixed(0)}µs）`);
+    }
+  }
+
+  if (!eligible(s, W) || !(s.cfg.enableParity && W.protect)) {
+    if (D.d <= W.d || !eligible(s, W)) {
+      W.state = "runnable";
+      s.curr = D;
+      D.state = "running";
+      D.protect = true;
+      D.burnStart = s.t;
+      s.curCycle.started = true;
+      s.curCycle.slices += 1;
+      pushLog(s, "sw", `D 立即唤醒抢占 W`, `W余额=${lagOf(s, W).toFixed(0)}µs, D余额=${lagOf(s, D).toFixed(0)}µs`);
+    }
+  } else {
+    s.lastNarrative = {
+      cls: "",
+      text: `第 #${s.curCycle.idx} 轮：D 拿着 ${lagOf(s, D).toFixed(0)}µs 余额醒来，但 W 攥着免打扰护身符 (剩 ${(W.d - W.v).toFixed(0)}µs)，D 只好先在树里真排队 (runnable) 攒余额。`
+    };
+    pushLog(s, "sw", `W 受护身符 RUN_TO_PARITY 保护，D 在树中排队`, `W 剩片=${(W.d - W.v).toFixed(0)}µs`);
+  }
+}
+
+function handleSleepD(s) {
+  const D = s.D, W = s.W;
+  const sLag = lagOf(s, D);
+  const cyc = s.curCycle;
+  if (cyc) {
+    cyc.sleepLag = sLag;
+    cyc.wallUs = s.t - cyc.wakeT;
+  }
+
+  if (s.cfg.enableDelayDequeue && sLag < -1e-6) {
+    D.delayed = true;
+    D.onRq = true;
+    D.state = "delayed";
+    D.delayedStart = s.t;
+    if (cyc) cyc.ret = -1;
+    s.lastNarrative = {
+      cls: "warn",
+      text: `第 #${cyc ? cyc.idx : ""} 轮入睡：D 透支着睡觉（余额 ${sLag.toFixed(0)}µs < 0），触发 DELAY_DEQUEUE (ret=-1)！人已睡但变成“幽灵床位”占在树里，W 拿回 CPU 跑完保护片才会顺手退房。`
+    };
+    pushLog(s, "delay", `D 透支着睡觉，触发 DELAY_DEQUEUE (ret=-1)！`,
+      `入睡余额=${sLag.toFixed(0)}µs < 0；D 变幽灵床位留在树里，切回 W（W 剩片=${Math.max(0, W.d - W.v).toFixed(0)}µs）`);
+  } else {
+    D.vlag = clamp(sLag, -LAG_LIMIT, LAG_LIMIT);
+    D.onRq = false;
+    D.delayed = false;
+    D.state = "sleeping";
+    if (cyc) cyc.ret = 1;
+    s.lastNarrative = {
+      cls: "",
+      text: `第 #${cyc ? cyc.idx : ""} 轮入睡：D 带着正余额（+${sLag.toFixed(0)}µs ≥ 0）睡觉，立即正常退房 (ret=1)，存折记下 ${D.vlag.toFixed(0)}µs。`
+    };
+    pushLog(s, "imm", `D 正余额正常退房 (ret=1)`,
+      `入睡余额=${sLag.toFixed(0)}µs ≥ 0；存折保存 vlag=${D.vlag.toFixed(0)}µs`);
+  }
+
+  D.sleepStart = s.t;
+  D.wakeAt = computeWakeAt(s, s.t);
+  if (cyc) {
+    cyc.sleepUs = D.wakeAt - s.t;
+    s.cycles.push(cyc);
+    if (s.cycles.length > 120) s.cycles.shift();
+  }
+
+  if (W.v >= W.d - 1e-6) W.d = W.v + BASE_SLICE;
+  s.curr = W;
+  W.state = "running";
+  W.protect = true;
+}
+
+function stepEvent(s) {
+  const D = s.D;
+  const tTick = s.nextTick;
+  const tWake = (D.state === "sleeping" || D.delayed) && D.wakeAt != null ? D.wakeAt : Infinity;
+  const tSleep = (D.state === "running" && D.burnStart != null)
+    ? Math.max(s.t + SYSCALL_OH, D.burnStart + s.cfg.burnUs + SYSCALL_OH)
+    : Infinity;
+
+  const tMin = Math.min(tTick, tWake, tSleep);
+  advanceTo(s, tMin);
+
+  if (tMin === tTick) {
+    s.nextTick += TICK;
+    handleTick(s);
+    if (D.wakeAt != null && Math.abs(D.wakeAt - s.t) < 1e-6) handleWakeD(s);
+  } else if (tMin === tWake) {
+    handleWakeD(s);
+  } else {
+    handleSleepD(s);
+  }
+}
+
+function stepCycle(s) {
+  const prevLast = s.cycles[s.cycles.length - 1];
+  let guard = 0;
+  while (s.cycles[s.cycles.length - 1] === prevLast && guard++ < 500) stepEvent(s);
+}
+
+function runCycles(s, n) { for (let i = 0; i < n; i++) stepCycle(s); }
+
+/* ================= UI 渲染 ================= */
+function median(arr) {
+  if (!arr.length) return null;
+  const a = arr.slice().sort((x, y) => x - y);
+  return a[Math.floor(a.length / 2)];
+}
+function fmt(x, d = 0) { return x == null ? "—" : x.toFixed(d); }
+
+function renderAll() {
+  if (!sim) return;
+  const nar = document.getElementById("narration");
+  nar.className = "narration" + (sim.lastNarrative.cls ? " " + sim.lastNarrative.cls : "");
+  nar.textContent = sim.lastNarrative.text;
+  renderKpis();
+  renderLagChart();
+  renderTimeline();
+  renderMicroscope();
+  renderRq();
+  renderTasks();
+  renderLog();
+  renderRefTable();
+  updateUndoBtn();
+}
+
+function renderKpis() {
+  const cyc = sim.cycles, n = cyc.length;
+  const del = cyc.filter(c => c.ret === -1), imm = cyc.filter(c => c.ret === 1), hits = cyc.filter(c => c.childHit);
+  const totT = Math.max(1, sim.t), ts = sim.timeInState;
+  const offPct = sim.wakesSample.offTotal ? 100 * sim.wakesSample.offLocal / sim.wakesSample.offTotal : 100;
+  const onPct = sim.cfg.treeMode === "bad"
+    ? (sim.wakesSample.badTotal ? 100 * sim.wakesSample.badLocal / sim.wakesSample.badTotal : 100)
+    : (sim.wakesSample.goodTotal ? 100 * sim.wakesSample.goodLocal / sim.wakesSample.goodTotal : 100);
+  const diff = onPct - offPct;
+  const medDel = median(del.map(c => c.delayedUs));
+  const medSLagDel = median(del.map(c => c.sleepLag));
+  const medSLagImm = median(imm.map(c => c.sleepLag));
+
+  const items = [
+    { k: "透支入睡触发延迟出队 (ret=-1)", v: `${del.length} / ${n} (${n ? (100*del.length/n).toFixed(1) : "0.0"}%)`,
+      s: `撞上 child 闪现: ${hits.length}/${n} (${n ? (100*hits.length/n).toFixed(0) : 0}%)`, alert: del.length > 0 },
+    { k: "模拟 off vs on local%", v: `${offPct.toFixed(1)}% vs ${onPct.toFixed(1)}%`,
+      s: `差值 ${diff >= 0 ? "+" : ""}${diff.toFixed(1)}pp (${sim.cfg.treeMode === "bad" ? "坏树" : "好树"}口径)`, alert: diff <= -2.0 },
+    { k: "入睡余额中位 (触发DEL / 正常IMM)", v: `${fmt(medSLagDel)} / ${fmt(medSLagImm)} µs`,
+      s: `幽灵占坑中位时长 ${fmt(medDel)} µs` },
+    { k: "四态占坑：跑 / 真排队 / 幽灵 / 睡", v: `${(100*ts.running/totT).toFixed(1)}% / ${(100*ts.runnable/totT).toFixed(1)}%`,
+      s: `幽灵 ${(100*ts.delayed/totT).toFixed(1)}% · 睡 ${(100*ts.sleeping/totT).toFixed(1)}%` },
+    { k: "最近一轮总周期 / 墙钟 burn", v: `${n ? fmt(cyc[n-1].wallUs + cyc[n-1].sleepUs) : "—"} µs`,
+      s: `wall=${n ? fmt(cyc[n-1].wallUs) : "—"}µs (跑了 ${n ? cyc[n-1].slices : "—"} 个片)` }
+  ];
+
+  document.getElementById("kpis").innerHTML = items.map(it =>
+    `<div class="kpi ${it.alert ? "alert" : ""}"><div class="k">${it.k}</div><div class="v">${it.v}</div><div class="s">${it.s}</div></div>`
+  ).join("");
+}
+
+function renderLagChart() {
+  const cyc = sim.cycles.slice(-45);
+  const W = 1040, H = 205, padL = 58, padR = 102, padT = 18, padB = 26;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const minY = -2000, maxY = 4200;
+  const yOf = val => padT + ((maxY - clamp(val, minY, maxY)) / (maxY - minY)) * plotH;
+  const xOf = i => padL + (cyc.length <= 1 ? plotW / 2 : (i / (cyc.length - 1)) * plotW);
+  const yZero = yOf(0);
+
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">`;
+  // Shaded zones: positive vs negative lag
+  s += `<rect x="${padL}" y="${padT}" width="${plotW}" height="${yZero - padT}" fill="#f0fdf4" opacity="0.65"/>`;
+  s += `<rect x="${padL}" y="${yZero}" width="${plotW}" height="${padT + plotH - yZero}" fill="#fef2f2" opacity="0.75"/>`;
+  s += `<text x="${padL + 8}" y="${padT + 14}" font-size="11" fill="#15803d" opacity="0.85">正余额安全区（lag ≥ 0，入睡立即退房 ret=1）</text>`;
+  s += `<text x="${padL + 8}" y="${padT + plotH - 8}" font-size="11" fill="#b91c1c" opacity="0.9">透支区（lag &lt; 0，入睡触发 DELAY_DEQUEUE 幽灵占坑 ret=-1）</text>`;
+
+  for (const yv of [-1000, 0, 1000, 2000, 3000, 4000]) {
+    const py = yOf(yv), isZ = yv === 0;
+    s += `<line x1="${padL}" y1="${py}" x2="${W - padR}" y2="${py}" stroke="${isZ ? "#d9383a" : "#e3e8f2"}" stroke-width="${isZ ? 1.8 : 1}" ${isZ ? 'stroke-dasharray="5 4"' : ""}/>`;
+    s += `<text x="${padL - 8}" y="${py + 4}" font-size="11" fill="${isZ ? "#d9383a" : "#8a93a8"}" text-anchor="end">${yv}</text>`;
+  }
+  if (!cyc.length) {
+    s += `<text x="${W / 2}" y="${H / 2}" font-size="13" fill="#8a93a8" text-anchor="middle">点击“单周期”或“连跑 30 周期”观察余额锯齿变化</text></svg>`;
+    document.getElementById("lagChart").innerHTML = s;
+    return;
+  }
+
+  let pWake = "", pSleep = "";
+  cyc.forEach((c, i) => {
+    const x = xOf(i);
+    pWake += `${i ? "L" : "M"}${x.toFixed(1)},${yOf(c.wakeLag).toFixed(1)} `;
+    pSleep += `${i ? "L" : "M"}${x.toFixed(1)},${yOf(c.sleepLag).toFixed(1)} `;
+  });
+  s += `<path d="${pWake}" fill="none" stroke="#0284c7" stroke-width="2" stroke-dasharray="6 3" opacity="0.9"/>`;
+  s += `<path d="${pSleep}" fill="none" stroke="#2f6fed" stroke-width="2.4"/>`;
+
+  cyc.forEach((c, i) => {
+    const x = xOf(i), yW = yOf(c.wakeLag), yS = yOf(c.sleepLag), isDel = c.ret === -1;
+    const hitAttrs = c.childHit ? ` data-cycle-idx="${c.idx}" style="cursor:pointer"` : "";
+    s += `<circle cx="${x}" cy="${yW}" r="${c.childHit ? 5 : 3.3}" fill="${c.childHit ? "#db2777" : "#fff"}" stroke="${c.childHit ? "#fff" : "#0284c7"}" stroke-width="${c.childHit ? 1.2 : 1.8}"${hitAttrs}><title>#${c.idx} D 醒来余额=${c.wakeLag.toFixed(0)}µs (sub=+${c.subTick}µs${c.childHit ? " 撞child，点击在显微镜查看" : ""})</title></circle>`;
+    s += `<circle cx="${x}" cy="${yS}" r="${isDel ? 5.4 : 3.8}" fill="${isDel ? "#d9383a" : "#2f6fed"}" stroke="#fff" stroke-width="${isDel ? 1.2 : 1}"><title>#${c.idx} D 入睡余额=${c.sleepLag.toFixed(0)}µs ret=${c.ret} 幽灵=${c.delayedUs.toFixed(0)}µs</title></circle>`;
+    if (i % 5 === 0 || i === cyc.length - 1) s += `<text x="${x}" y="${H - 7}" font-size="10.5" fill="#8a93a8" text-anchor="middle">#${c.idx}</text>`;
+  });
+
+  // Right-edge value callouts for the latest cycle
+  const last = cyc[cyc.length - 1];
+  const xLast = xOf(cyc.length - 1);
+  const yW = yOf(last.wakeLag), yS = yOf(last.sleepLag);
+  const loY = padT + 11, hiY = padT + plotH - 5;
+  let yLabW = clamp(yW, loY, hiY);
+  let yLabS = clamp(yS, loY, hiY);
+  if (Math.abs(yLabW - yLabS) < 18) {
+    const mid = clamp(0.5 * (yLabW + yLabS), loY + 9, hiY - 9);
+    if (yLabW <= yLabS) {
+      yLabW = clamp(mid - 10, loY, hiY - 18);
+      yLabS = clamp(yLabW + 20, loY + 18, hiY);
+    } else {
+      yLabS = clamp(mid - 10, loY, hiY - 18);
+      yLabW = clamp(yLabS + 20, loY + 18, hiY);
+    }
+  }
+  const colW = last.childHit ? "#db2777" : "#0284c7";
+  const colS = last.ret === -1 ? "#d9383a" : "#2f6fed";
+  const txtW = `醒 ${last.wakeLag >= 0 ? "+" : ""}${last.wakeLag.toFixed(0)}µs`;
+  const txtS = `睡 ${last.sleepLag >= 0 ? "+" : ""}${last.sleepLag.toFixed(0)}µs`;
+  s += `<line x1="${xLast + 6}" y1="${yW}" x2="${xLast + 14}" y2="${yLabW}" stroke="${colW}" stroke-width="1.2" opacity="0.75"/>`;
+  s += `<line x1="${xLast + 6}" y1="${yS}" x2="${xLast + 14}" y2="${yLabS}" stroke="${colS}" stroke-width="1.2" opacity="0.75"/>`;
+  s += `<text x="${xLast + 16}" y="${yLabW + 3.5}" font-size="11" font-weight="700" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" fill="${colW}">${txtW}</text>`;
+  s += `<text x="${xLast + 16}" y="${yLabS + 3.5}" font-size="11" font-weight="700" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" fill="${colS}">${txtS}</text>`;
+
+  s += `</svg>`;
+  document.getElementById("lagChart").innerHTML = s;
+}
+
+function getTimelineBounds() {
+  const span = tlSpanUs;
+  const tMinData = sim.segments.length ? Math.floor(sim.segments[0].start / TICK) * TICK : 0;
+  const tMaxData = Math.max(tMinData + span, Math.ceil(sim.t / TICK) * TICK);
+  const minEnd = tMinData + span;
+  if (tlViewEndUs != null) {
+    tlViewEndUs = clamp(tlViewEndUs, minEnd, tMaxData);
+    if (tMaxData <= minEnd || tlViewEndUs >= tMaxData - 250) tlViewEndUs = null;
+  }
+  const tEnd = tlViewEndUs == null ? tMaxData : tlViewEndUs;
+  return { span, tMinData, tMaxData, minEnd, tEnd, tStart: tEnd - span };
+}
+
+function panTimelineTo(tUs) {
+  if (tUs == null || !sim) return;
+  const { span, tStart, tEnd, minEnd, tMaxData } = getTimelineBounds();
+  if (tUs >= tStart && tUs <= tEnd) return;
+  const desiredEnd = clamp(tUs + span * 0.5, minEnd, tMaxData);
+  tlViewEndUs = desiredEnd >= tMaxData - 250 ? null : desiredEnd;
+}
+
+function renderTimeline() {
+  const W = 1040, H = 154, padL = 122, padR = 18, top = 22, rowH = 34;
+  const { span, tMinData, tMaxData, minEnd, tEnd, tStart } = getTimelineBounds();
+  const x0 = padL, x1 = W - padR;
+  const xOf = t => x0 + ((t - tStart) / span) * (x1 - x0);
+
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">`;
+  const stepTick = span > 50000 ? 2000 : TICK;
+  for (let tk = Math.ceil(tStart / TICK) * TICK; tk <= tEnd; tk += TICK) {
+    const px = xOf(tk), major = (tk % 5000) === 0;
+    if (major || stepTick === TICK) s += `<line x1="${px}" y1="${top - 6}" x2="${px}" y2="${H - 22}" stroke="${major ? "#c8d2e5" : "#eef1f7"}"/>`;
+    if (major) s += `<text x="${px}" y="${H - 6}" font-size="10.5" fill="#8a93a8" text-anchor="middle">${(tk/1000).toFixed(0)}ms</text>`;
+  }
+
+  // Track 1: D
+  s += `<text x="${x0 - 8}" y="${top + 20}" font-size="12" font-weight="700" fill="#2f6fed" text-anchor="end">D (delayed_sleeper)</text>`;
+  s += `<rect x="${x0}" y="${top}" width="${x1 - x0}" height="${rowH - 6}" rx="5" fill="#f8fafd" stroke="#edf0f7"/>`;
+  const stateColor = { running: "#2f6fed", runnable: "#f59e0b", delayed: "#d9383a", sleeping: "#dbe2ef" };
+  const stateLabel = { running: "run", runnable: "排队", delayed: "幽灵", sleeping: "" };
+  for (const seg of sim.segments) {
+    if (seg.end <= tStart || seg.start >= tEnd) continue;
+    const ax = xOf(Math.max(seg.start, tStart)), bx = xOf(Math.min(seg.end, tEnd));
+    if (bx - ax < 0.6) continue;
+    s += `<rect x="${ax}" y="${top + 1}" width="${bx - ax}" height="${rowH - 8}" rx="3" fill="${stateColor[seg.state]}" opacity="${seg.state === "sleeping" ? 0.5 : 0.92}"/>`;
+    if (bx - ax > 28 && stateLabel[seg.state]) s += `<text x="${(ax+bx)/2}" y="${top + 18}" font-size="10" fill="#fff" text-anchor="middle">${stateLabel[seg.state]}</text>`;
+  }
+
+  // Track 2: W
+  const yW = top + rowH + 4;
+  s += `<text x="${x0 - 8}" y="${yW + 18}" font-size="12" font-weight="700" fill="#e07b00" text-anchor="end">W (bench_waker)</text>`;
+  s += `<rect x="${x0}" y="${yW}" width="${x1 - x0}" height="24" rx="5" fill="#f8fafd" stroke="#edf0f7"/>`;
+  for (const seg of sim.wSegments) {
+    if (seg.end <= tStart || seg.start >= tEnd || seg.state !== "running") continue;
+    const ax = xOf(Math.max(seg.start, tStart)), bx = xOf(Math.min(seg.end, tEnd));
+    if (bx - ax < 0.6) continue;
+    s += `<rect x="${ax}" y="${yW + 1}" width="${bx - ax}" height="22" rx="3" fill="#e07b00" opacity="0.82"/>`;
+    if (bx - ax > 26) s += `<text x="${(ax+bx)/2}" y="${yW + 15}" font-size="9.5" fill="#fff" text-anchor="middle">W跑</text>`;
+  }
+
+  // Track 3: child 1ms flashes & collisions (clickable to inspect in microscope)
+  const yC = yW + 30;
+  s += `<text x="${x0 - 8}" y="${yC + 16}" font-size="11.5" font-weight="600" fill="#db2777" text-anchor="end">child 闪现/撞车</text>`;
+  s += `<rect x="${x0}" y="${yC}" width="${x1 - x0}" height="22" rx="5" fill="#fafbfe" stroke="#edf0f7"/>`;
+  const { active: activeMicro } = getMicroListAndActive();
+  const activeSeq = (!useMicroDemo && activeMicro) ? activeMicro.seq : null;
+  const oldestEvTick = sim.microEvents.length ? sim.microEvents[0].tTick : Infinity;
+  if (sim.childFlashes) {
+    for (const ft of sim.childFlashes) {
+      if (ft >= oldestEvTick - 1e-6) continue;
+      const fPos = ft + 40;
+      if (fPos < tStart || fPos > tEnd) continue;
+      const px = xOf(fPos);
+      s += `<line x1="${px}" y1="${yC + 3}" x2="${px}" y2="${yC + 19}" stroke="#a78bfa" stroke-width="1.6" opacity="0.85"/>`;
+    }
+  }
+  for (const cm of sim.childMarks) {
+    if (cm >= oldestEvTick - 1e-6 || cm < tStart || cm > tEnd) continue;
+    const px = xOf(cm);
+    s += `<line x1="${px}" y1="${top - 4}" x2="${px}" y2="${yC + 20}" stroke="#db2777" stroke-width="1.8" stroke-dasharray="3 2"/>`;
+    s += `<circle cx="${px}" cy="${yC + 11}" r="4" fill="#db2777"/>`;
+  }
+  for (const ev of sim.microEvents) {
+    const tDraw = ev.type === "collision" ? ev.tWake : ev.tTick + 40;
+    if (tDraw < tStart || tDraw > tEnd) continue;
+    const px = xOf(tDraw);
+    const isSel = ev.seq === activeSeq;
+    const tip = ev.type === "collision"
+      ? `第#${ev.cycleIdx}轮 ⚡撞车 @${(ev.tWake/1000).toFixed(3)}ms (点击在显微镜查看)`
+      : `第#${ev.seq}次常规闪现 @${(ev.tTick/1000).toFixed(3)}ms (点击在显微镜查看)`;
+    s += `<g data-micro-seq="${ev.seq}" style="cursor:pointer"><title>${tip}</title>`;
+    if (ev.type === "collision") {
+      s += `<line x1="${px}" y1="${top - 4}" x2="${px}" y2="${yC + 20}" stroke="#db2777" stroke-width="1.8" stroke-dasharray="3 2"/>`;
+      s += `<circle cx="${px}" cy="${yC + 11}" r="4" fill="#db2777"/>`;
+    } else {
+      s += `<line x1="${px}" y1="${yC + 3}" x2="${px}" y2="${yC + 19}" stroke="#a78bfa" stroke-width="${isSel ? 2.4 : 1.6}" opacity="0.9"/>`;
+    }
+    if (isSel) {
+      s += `<circle cx="${px}" cy="${yC + 11}" r="7" fill="none" stroke="${ev.type === "collision" ? "#2f6fed" : "#7c3aed"}" stroke-width="2"/>`;
+    }
+    s += `<line x1="${px}" y1="${yC}" x2="${px}" y2="${yC + 22}" stroke="transparent" stroke-width="8"/></g>`;
+  }
+
+  if (sim.t >= tStart && sim.t <= tEnd) {
+    const cx = xOf(sim.t);
+    s += `<line x1="${cx}" y1="${top - 8}" x2="${cx}" y2="${H - 22}" stroke="#1b2333" stroke-width="1.8"/>`;
+  }
+  s += `</svg>`;
+  document.getElementById("timeline").innerHTML = s;
+  document.getElementById("tlHint").textContent = `当前 t = ${(sim.t/1000).toFixed(3)} ms`;
+
+  const tlScroll = document.getElementById("tlScroll");
+  if (tlScroll) {
+    tlScroll.min = String(minEnd);
+    tlScroll.max = String(tMaxData);
+    tlScroll.value = String(tEnd);
+    tlScroll.disabled = tMaxData <= minEnd;
+  }
+  const tlMinLbl = document.getElementById("tlMinLbl");
+  const tlMaxLbl = document.getElementById("tlMaxLbl");
+  const tlWinLbl = document.getElementById("tlWinLbl");
+  const btnTlLatest = document.getElementById("btnTlLatest");
+  if (tlMinLbl) tlMinLbl.textContent = `${(tMinData / 1000).toFixed(1)}ms`;
+  if (tlMaxLbl) tlMaxLbl.textContent = `${(tMaxData / 1000).toFixed(1)}ms`;
+  if (tlWinLbl) tlWinLbl.textContent = `视窗 ${(tStart / 1000).toFixed(1)}–${(tEnd / 1000).toFixed(1)}ms`;
+  if (btnTlLatest) btnTlLatest.classList.toggle("active", tlViewEndUs == null);
+}
+
+function buildCollisionFrames(col) {
+  const wV = col.wV, cV = col.cV, dV = col.dV, vlagOld = col.vlagOld;
+  const sub = col.subTick != null ? col.subTick : 55;
+  const relC = cV - wV;   // -11200
+  const relD = dV - wV;   // -5600 - 1.5*vlagOld
+  const relV1 = col.v1 - wV; // 0
+  const relV2 = col.v2 - wV; // -5600
+  const relV3 = col.v3 - wV; // -5600 - 0.5*vlagOld
+  const relV4 = col.v4 - wV; // -2800 - 0.75*vlagOld
+  return [
+    {
+      frame: 1, tag: "+0µs · 撞前", nq: 1, V: col.v1, relV: relV1,
+      wPresent: true, cPresent: false, cGhost: false, dPresent: false,
+      lagD: null, prevV: null, isFlash: false,
+      explain: `1ms 闹钟刚响，CPU2 上只有 W 一人（W.v = ${(wV/1000).toFixed(3)}ms，作为本拍参考原点 0µs），平均线 V 就等于 W.v。此时 C 正在 CPU3 上攒满了 +5600µs 正余额，D 还在睡觉（存折 vlag = ${vlagOld.toFixed(0)}µs）。`
+    },
+    {
+      frame: 2, tag: "+35µs · C 落地拉低 V", nq: 2, V: col.v2, relV: relV2,
+      wPresent: true, cPresent: true, cGhost: false, dPresent: false,
+      lagD: null, prevV: relV1, isFlash: false,
+      explain: `W 写 pipe 同步唤醒 C 并迁来 CPU2：C 带着 −11.2ms 工时落地在 W.v − 11200µs！W 与 C 两人加权一平均，全队平均线 V 瞬间向左猛拉 −5600µs（V = W.v − 5600µs）。`
+    },
+    {
+      frame: 3, tag: `+${sub}µs · D 趁低入队`, nq: 3, V: col.v3, relV: relV3,
+      wPresent: true, cPresent: true, cGhost: false, dPresent: true,
+      lagD: col.lag3, prevV: relV2, isFlash: false,
+      explain: `D 恰好在此刻醒来！place_entity(D) 以此刻被拉低的平均线为基准，按三人队列 (W+C 在树权重=2, w=1 → 乘 1.5) 安放到 dV = (W.v − 5600) − 1.5×(${vlagOld.toFixed(0)}) = W.v ${relD >= 0 ? "+" : ""}${relD.toFixed(0)}µs。注意看：三人都在场时，V3 − dV = ${col.lag3.toFixed(1)}µs，一分钱都没多给！`
+    },
+    {
+      frame: 4, tag: `+${sub + 12}µs · C 撤回 → 假余额爆发`, nq: 2, V: col.v4, relV: relV4,
+      wPresent: true, cPresent: false, cGhost: true, dPresent: true,
+      lagD: col.lag4, prevV: relV3, isFlash: false,
+      explain: `仅十几个微秒后，C 跑完调 pin_cpu(3) 撤回 CPU3！队列只剩 W 和 D 两人，平均线 V 瞬间向右大幅弹回 V4 = W.v ${relV4.toFixed(0)}µs —— 于是 D 站在原地不动，存折余额却暴涨到 V4 − dV = +2800 + 0.75×(${vlagOld.toFixed(0)}) = +${col.lag4.toFixed(1)}µs！`
+    }
+  ];
+}
+
+function buildFlashFrames(ev) {
+  const wV = ev.wV, vlagOld = ev.vlagOld;
+  const dDesc = ev.dState === "delayed" ? "幽灵占坑中（好树）" : "已退房睡觉";
+  const wakeStr = ev.wakeAt != null ? `${(ev.wakeAt / 1000).toFixed(3)}ms` : "—";
+  return [
+    {
+      frame: 1, tag: "+0µs · 闪现前", nq: 1, V: wV, relV: 0,
+      wPresent: true, cPresent: false, cGhost: false, dPresent: false,
+      lagD: null, prevV: null, isFlash: true,
+      explain: `第 #${ev.seq} 次常规闪现 (t=${(ev.tTick/1000).toFixed(3)}ms)：1ms 闹钟刚响，CPU2 上只有 W 一人（W.v = ${(wV/1000).toFixed(3)}ms），平均线 V = W.v。此时 D 处于${dDesc}（存折 vlag = ${vlagOld.toFixed(0)}µs，下次唤醒 ${wakeStr}）。`
+    },
+    {
+      frame: 2, tag: "+35µs · C 落地拉低 V", nq: 2, V: wV - CHILD_DROP, relV: -CHILD_DROP,
+      wPresent: true, cPresent: true, cGhost: false, dPresent: false,
+      lagD: null, prevV: 0, isFlash: true,
+      explain: `W 写 pipe 同步唤醒 C 并迁来 CPU2：C 带着 −11.2ms 工时落地在 W.v − 11200µs！两人一平均，全队平均线 V 同样向左猛拉 −5600µs（这个瞬间和撞车完全一样）。`
+    },
+    {
+      frame: 3, tag: "+50µs · D 仍在睡（未入队）", nq: 2, V: wV - CHILD_DROP, relV: -CHILD_DROP,
+      wPresent: true, cPresent: true, cGhost: false, dPresent: false,
+      lagD: null, prevV: -CHILD_DROP, isFlash: true,
+      explain: `关键分岔：在这个 [28..65µs] 窗口里 D 并没有醒来（下次唤醒在 ${wakeStr}），所以没有调用 place_entity(D) 趁低入队！队列里依然只有 W 和 C 两人。`
+    },
+    {
+      frame: 4, tag: "+67µs · C 撤离 → V 弹回 0", nq: 1, V: wV, relV: 0,
+      wPresent: true, cPresent: false, cGhost: true, dPresent: false,
+      lagD: null, prevV: -CHILD_DROP, isFlash: true,
+      explain: `仅 ~32µs 后，C 跑完调 pin_cpu(3) 撤回 CPU3！队列恢复成只有 W 一人，平均线 V 原样向右弹回 0 (W.v)。因为 D 全程在睡，本次闪现对 D 的工时存折毫无影响（零撞车）。`
+    }
+  ];
+}
+
+function buildMicroFrames(ev) {
+  return (!ev.type || ev.type === "collision") ? buildCollisionFrames(ev) : buildFlashFrames(ev);
+}
+
+function getMicroListAndActive() {
+  const list = microFilter === "collision" ? sim.collisions : sim.microEvents;
+  let active = null;
+  if (list.length) {
+    if (microSelectedSeq != null) {
+      active = list.find(e => e.seq === microSelectedSeq) || null;
+      if (!active) microSelectedSeq = null;
+    }
+    if (!active) active = list[list.length - 1];
+  } else {
+    microSelectedSeq = null;
+  }
+  return { list, active };
+}
+
+function renderMicroscope() {
+  const demoCol = {
+    seq: 0, type: "collision", tTick: 0, tEvent: 55,
+    cycleIdx: 0, tWake: 0, subTick: 55,
+    wV: 38879633, cV: 38879633 - 11200, vlagOld: 1000,
+    dV: 38879633 - 5600 - 1500,
+    v1: 38879633,
+    v2: 38879633 - 5600,
+    v3: 38879633 - 5600 - 500,
+    v4: 38879633 - 2800 - 750,
+    lag3: 1000,
+    lag4: 2800 + 750
+  };
+  const { list, active } = getMicroListAndActive();
+  const activeIdx = active ? list.indexOf(active) : -1;
+  const ev = useMicroDemo ? demoCol : active;
+  const isReal = !!ev && !useMicroDemo;
+  const isFlash = !!ev && ev.type === "flash";
+
+  const metaEl = document.getElementById("microMeta");
+  const btnAll = document.getElementById("btnMicroFilterAll");
+  const btnCol = document.getElementById("btnMicroFilterCol");
+  const btnPrevEv = document.getElementById("btnMicroEvPrev");
+  const btnNextEv = document.getElementById("btnMicroEvNext");
+  const selEv = document.getElementById("selMicroEvent");
+  const btnLatest = document.getElementById("btnMicroLatest");
+  const btnDemo = document.getElementById("btnMicroDemo");
+  const btn9000 = document.getElementById("btnMicroGo9000");
+  const btnExitDemo = document.getElementById("btnMicroExitDemo");
+
+  btnAll.textContent = `全部闪现 (${sim.microEvents.length})`;
+  btnCol.textContent = `仅看撞车 (${sim.collisions.length})`;
+  btnAll.classList.toggle("active", !useMicroDemo && microFilter === "all");
+  btnCol.classList.toggle("active", !useMicroDemo && microFilter === "collision");
+  btnLatest.classList.toggle("active", !useMicroDemo && microSelectedSeq === null);
+
+  if (list.length) {
+    selEv.disabled = false;
+    selEv.innerHTML = list.map((e, i) => {
+      const label = e.type === "collision"
+        ? `#${i+1}/${list.length} · ${(e.tWake/1000).toFixed(3)}ms ⚡撞车 (第#${e.cycleIdx}轮, vlag=${e.vlagOld.toFixed(0)}µs)`
+        : `#${i+1}/${list.length} · ${(e.tTick/1000).toFixed(3)}ms 常规闪现 (${e.dState === "delayed" ? "D幽灵" : "D睡"})`;
+      return `<option value="${e.seq}">${label}</option>`;
+    }).join("");
+    if (active) selEv.value = String(active.seq);
+  } else {
+    selEv.disabled = true;
+    selEv.innerHTML = `<option value="">暂无记录</option>`;
+  }
+
+  btnPrevEv.disabled = useMicroDemo || activeIdx <= 0;
+  btnNextEv.disabled = useMicroDemo || activeIdx < 0 || activeIdx >= list.length - 1;
+  btnDemo.style.display = (!useMicroDemo && sim.collisions.length === 0) ? "inline-block" : "none";
+  btn9000.style.display = (!useMicroDemo && sim.collisions.length === 0) ? "inline-block" : "none";
+  btnExitDemo.style.display = useMicroDemo ? "inline-block" : "none";
+
+  const stepBtns = document.querySelectorAll(".micro-step");
+  const stepLabels = isFlash
+    ? [
+        "① +0µs 闪现前（仅 W）",
+        "② +35µs C 落地（V 左移 −5.6ms）",
+        "③ +50µs D 仍在睡（未入队）",
+        "④ +67µs C 撤离（V 弹回 0）"
+      ]
+    : [
+        "① +0µs 撞前（仅 W）",
+        "② +35µs C 落地（V 左移 −5.6ms）",
+        `③ +${ev && ev.subTick != null ? ev.subTick : 69}µs D 趁低入队（三人平均）`,
+        `④ +${ev && ev.subTick != null ? ev.subTick + 12 : 81}µs C 撤离（V 弹回 → D 暴涨）`
+      ];
+  stepBtns.forEach((b, i) => {
+    if (stepLabels[i]) b.textContent = stepLabels[i];
+    b.classList.toggle("active", +b.dataset.frame === microFrame);
+  });
+
+  if (!ev) {
+    const emptyMsg = microFilter === "collision" && sim.microEvents.length > 0
+      ? `当前工况已发生 <b>${sim.microEvents.length}</b> 次常规 <code>child</code> 闪现，但 <b>D</b> 尚未踩进 <code>tick + [28..65µs]</code> 窗口（0 次撞车）。<br>你可以点上方 <b>“全部闪现 (${sim.microEvents.length})”</b> 逐次查看每次闪现，或点 <b>“查看典型撞车示例”</b> / <b>“切到 10000/9000 看撞车”</b>。`
+      : `当前时刻尚未发生 <code>child</code> 闪现（可在上方开启 <code>child</code> 开关后点击“单事件步进”或“单周期”推进）。<br>也可以先点 <b>“查看典型撞车示例 (vlag=+1000µs)”</b> 或 <b>“切到 10000/9000 看撞车”</b>。`;
+    metaEl.textContent = microFilter === "collision"
+      ? `暂无撞车记录 (常规闪现 ${sim.microEvents.length} 次)`
+      : "暂无 child 闪现记录";
+    document.getElementById("microAxis").innerHTML =
+      `<div style="padding:18px;text-align:center;color:#6b7488;background:#f8fafd;border:1px dashed #cfd7e6;border-radius:9px;font-size:13px">${emptyMsg}</div>`;
+    document.getElementById("microStats").innerHTML = "";
+    const nEl = document.getElementById("microNote");
+    nEl.className = "micro-note demo";
+    nEl.textContent = "提示：只要 D 处于 sleeping（或好树 delayed），W 每 1ms 在 tick 后都会触发一次 child 闪现；只有 D 刚好在 [28..65µs] 醒来才会发生撞车。";
+    return;
+  }
+
+  if (useMicroDemo) {
+    metaEl.textContent = "示例模式（典型撞车：睡前 vlag=+1000µs，未改主仿真状态）";
+  } else if (isFlash) {
+    metaEl.textContent = `实景抓拍 [${activeIdx+1}/${list.length}] · 常规闪现 (t=${(ev.tTick/1000).toFixed(3)}ms, D 仍在睡，睡前 vlag=${ev.vlagOld.toFixed(0)}µs)`;
+  } else {
+    metaEl.textContent = `实景抓拍 [${activeIdx+1}/${list.length}] · ⚡撞车 第#${ev.cycleIdx}轮 (t=${(ev.tWake/1000).toFixed(3)}ms, sub=+${ev.subTick}µs, 睡前 vlag=${ev.vlagOld.toFixed(0)}µs)`;
+  }
+
+  const frames = buildMicroFrames(ev);
+  const f = frames[clamp(microFrame - 1, 0, 3)];
+  const relC = ev.cV - ev.wV;
+  const relD = ev.dV != null ? ev.dV - ev.wV : null;
+
+  // Render 1D SVG vruntime axis
+  const W = 1040, H = 176, padL = 55, padR = 45;
+  const minX = -12600, maxX = 1600;
+  const xOf = rel => padL + ((clamp(rel, minX, maxX) - minX) / (maxX - minX)) * (W - padL - padR);
+  const yAxis = 106;
+
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;background:#fbfcff;border:1px solid #e3e8f2;border-radius:10px">`;
+  // Ticks on axis
+  for (const tv of [-11200, -8400, -5600, -2800, 0]) {
+    const px = xOf(tv);
+    s += `<line x1="${px}" y1="${yAxis - 5}" x2="${px}" y2="${yAxis + 5}" stroke="#9aa4ba" stroke-width="1.2"/>`;
+    s += `<text x="${px}" y="${yAxis + 19}" font-size="10.5" fill="#6b7488" text-anchor="middle">${tv === 0 ? "0 (W.v)" : tv + "µs"}</text>`;
+  }
+  s += `<line x1="${padL}" y1="${yAxis}" x2="${W - padR}" y2="${yAxis}" stroke="#b8c2d8" stroke-width="2"/>`;
+  s += `<text x="${W - padR + 6}" y="${yAxis + 4}" font-size="10.5" fill="#6b7488">vruntime</text>`;
+
+  // Shift arrow for V between prev frame and current frame (placed cleanly below V badge and above entity labels)
+  if (f.prevV != null && Math.abs(f.relV - f.prevV) > 10) {
+    const xA = xOf(f.prevV), xB = xOf(f.relV), yArr = 52;
+    const goLeft = xB < xA;
+    const colArr = goLeft ? "#d9383a" : "#7c3aed";
+    s += `<line x1="${xA}" y1="${yArr}" x2="${xB}" y2="${yArr}" stroke="${colArr}" stroke-width="2.2" stroke-dasharray="4 3"/>`;
+    const head = goLeft ? `${xB+8},${yArr-4} ${xB},${yArr} ${xB+8},${yArr+4}` : `${xB-8},${yArr-4} ${xB},${yArr} ${xB-8},${yArr+4}`;
+    s += `<polygon points="${head}" fill="${colArr}"/>`;
+    const dlt = f.relV - f.prevV;
+    s += `<text x="${(xA+xB)/2}" y="44" font-size="11" font-weight="700" fill="${colArr}" text-anchor="middle">V ${dlt > 0 ? "向右弹回 +" : "向左猛拉 "}${dlt.toFixed(0)}µs</text>`;
+  }
+
+  // Average line V
+  const xV = xOf(f.relV);
+  const badgeX = clamp(xV - 54, 6, W - 114);
+  s += `<line x1="${xV}" y1="28" x2="${xV}" y2="${yAxis + 32}" stroke="#18a058" stroke-width="2.6" stroke-dasharray="5 3"/>`;
+  s += `<rect x="${badgeX}" y="8" width="108" height="20" rx="6" fill="#18a058"/>`;
+  s += `<text x="${badgeX + 54}" y="22" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">平均线 V (${f.relV >= 0 ? "+" : ""}${f.relV.toFixed(0)})</text>`;
+
+  // Entity C
+  const xC = xOf(relC);
+  if (f.cPresent) {
+    s += `<circle cx="${xC}" cy="${yAxis}" r="9" fill="#db2777" stroke="#fff" stroke-width="2"/>`;
+    s += `<text x="${xC}" y="${yAxis - 14}" font-size="12" font-weight="700" fill="#db2777" text-anchor="middle">C (child)</text>`;
+    s += `<text x="${xC}" y="${yAxis + 33}" font-size="10.5" fill="#db2777" text-anchor="middle">−11200µs</text>`;
+  } else if (f.cGhost) {
+    s += `<circle cx="${xC}" cy="${yAxis}" r="8" fill="none" stroke="#9ca3af" stroke-width="2" stroke-dasharray="3 2"/>`;
+    s += `<text x="${xC}" y="${yAxis - 14}" font-size="11" fill="#6b7488" text-anchor="middle">C 已迁回 CPU3</text>`;
+  }
+
+  // Entity W
+  const xW = xOf(0);
+  s += `<circle cx="${xW}" cy="${yAxis}" r="9" fill="#e07b00" stroke="#fff" stroke-width="2"/>`;
+  s += `<text x="${xW}" y="${yAxis - 14}" font-size="12" font-weight="700" fill="#e07b00" text-anchor="middle">W (waker)</text>`;
+
+  // Entity D + lag arrow (V - D.v)
+  if (f.dPresent && relD != null) {
+    const xD = xOf(relD);
+    s += `<circle cx="${xD}" cy="${yAxis}" r="9.5" fill="#2f6fed" stroke="#fff" stroke-width="2"/>`;
+    s += `<text x="${xD}" y="${yAxis - 14}" font-size="12" font-weight="700" fill="#2f6fed" text-anchor="middle">D (sleeper)</text>`;
+    s += `<text x="${xD}" y="${yAxis + 33}" font-size="10.5" fill="#2f6fed" text-anchor="middle">dV=${relD >= 0 ? "+" : ""}${relD.toFixed(0)}µs</text>`;
+    // Lag span bar below axis
+    if (Math.abs(xV - xD) > 4) {
+      const yLag = yAxis + 48;
+      const lagColor = f.frame === 4 ? "#15803d" : "#2f6fed";
+      s += `<line x1="${xD}" y1="${yLag}" x2="${xV}" y2="${yLag}" stroke="${lagColor}" stroke-width="3"/>`;
+      s += `<circle cx="${xD}" cy="${yLag}" r="3" fill="${lagColor}"/>`;
+      s += `<circle cx="${xV}" cy="${yLag}" r="3" fill="${lagColor}"/>`;
+      s += `<text x="${(xD+xV)/2}" y="${yLag + 14}" font-size="11.5" font-weight="700" fill="${lagColor}" text-anchor="middle">D 余额 lag = V − dV = ${f.lagD >= 0 ? "+" : ""}${f.lagD.toFixed(0)}µs${f.frame === 4 ? "（白捡假余额!）" : "（等于睡前旧存折）"}</text>`;
+    }
+  } else if (isFlash && f.frame === 3) {
+    s += `<text x="${(padL + W - padR) / 2}" y="${yAxis + 56}" font-size="11.5" font-weight="600" fill="#6b7488" text-anchor="middle">D 此时仍在睡觉，未执行 place_entity(D) → 存折未受影响，V 随后将弹回 0 (W.v)</text>`;
+  }
+  s += `</svg>`;
+  document.getElementById("microAxis").innerHTML = s;
+
+  const dStat = isFlash
+    ? `睡觉中 (存折 vlag=${ev.vlagOld.toFixed(0)}µs 未受影响)`
+    : (f.lagD == null ? "尚未醒来" : `${f.lagD >= 0 ? "+" : ""}${f.lagD.toFixed(1)} µs`);
+
+  document.getElementById("microStats").innerHTML = [
+    ["当前节拍", f.tag],
+    ["在场人数 (nr_queued)", `${f.nq} 人 (${f.wPresent?"W":""}${f.cPresent?"+C":""}${f.dPresent?"+D":""})`],
+    ["C 位置 (相对 W.v)", f.cPresent ? "−11200.0 µs（在场）" : (f.cGhost ? "已撤回 CPU3" : "在 CPU3 等唤醒")],
+    ["全队平均线 V (相对 W.v)", `${f.relV >= 0 ? "+" : ""}${f.relV.toFixed(1)} µs`],
+    ["D 存折余额 V − D.v", dStat]
+  ].map(([k, v]) => `<div class="micro-box"><span>${k}</span><b>${v}</b></div>`).join("");
+
+  const noteEl = document.getElementById("microNote");
+  noteEl.className = "micro-note" + (useMicroDemo ? " demo" : (isFlash ? " flash" : ""));
+  noteEl.textContent = f.explain;
+}
+
+function kv(k, v) { return `<div class="kv"><span>${k}</span><b>${v}</b></div>`; }
+
+function renderRq() {
+  const V = avgV(sim), nq = sim.D.onRq ? 2 : 1, hRun = (sim.D.onRq && !sim.D.delayed) ? 2 : 1;
+  document.getElementById("rq").innerHTML =
+    kv("当前时间 t", (sim.t / 1000).toFixed(3) + " ms") +
+    kv("下次 1ms 闹钟 (tick)", (sim.nextTick / 1000).toFixed(3) + " ms") +
+    kv("全队平均工时线 V", V.toFixed(1) + " µs") +
+    kv("正在跑 (curr)", sim.curr === sim.D ? "D (delayed_sleeper)" : "W (bench_waker)") +
+    kv("红黑树占坑数 nr_queued", String(nq)) +
+    kv("真干活数 h_nr_runnable", String(hRun)) +
+    kv("幽灵标记 D->sched_delayed", sim.D.delayed ? "1（人睡床位在）" : "0") +
+    `<div class="note">观察重点：当 D 是幽灵占坑时，<code>h_nr_runnable</code> 已降回 1，但 <code>nr_queued</code>（树内总占坑）仍为 2。</div>`;
+}
+
+function renderTasks() {
+  const D = sim.D, W = sim.W;
+  const dChip = D.state === "delayed" ? "#d9383a" : (D.state === "running" ? "#2f6fed" : (D.state === "runnable" ? "#e07b00" : "#8a93a8"));
+  const wChip = sim.curr === W ? "#e07b00" : "#8a93a8";
+  const dLag = D.onRq ? lagOf(sim, D).toFixed(1) + " µs" : `存折保存 vlag=${D.vlag.toFixed(1)} µs`;
+  const hitCount = sim.collisionCount;
+  const lastEv = sim.microEvents[sim.microEvents.length - 1];
+  const justHit = sim.lastCollision && Math.abs(sim.t - sim.lastCollision.tWake) < 200;
+  const justFlashed = lastEv && lastEv.type === "flash" && Math.abs(sim.t - lastEv.tTick) < 200;
+  const cLocal = D.state === "sleeping" || (sim.cfg.treeMode === "good" && D.state === "delayed");
+  const cChip = justHit ? "#db2777" : ((justFlashed || cLocal) ? "#7c3aed" : "#8a93a8");
+  const cLabel = justHit ? "⚡ 刚在 CPU2 撞车" : (justFlashed ? "⚡ 刚在 CPU2 闪现" : (cLocal ? "每 1ms 闪现 CPU2 (local)" : "被送回 CPU3 (remote)"));
+
+  document.getElementById("tasks").innerHTML =
+    `<div class="task" style="border-left-color:#2f6fed">
+      <div class="thead"><span class="dot" style="background:#2f6fed"></span><b>D · delayed_sleeper</b><span class="chip" style="background:${dChip}">${D.state}</span></div>
+      ${kv("个人工时 vruntime", D.v.toFixed(1) + " µs")}
+      ${kv("饭票截止 deadline (剩余)", `${D.d.toFixed(1)} (${(D.d - D.v).toFixed(1)}) µs`)}
+      ${kv("存折余额 lag = V − v", dLag)}
+      ${kv("合格 / 护身符", `${D.onRq ? (eligible(sim, D) ? "合格 ✓" : "透支 ✗") : "已退房"} / ${D.protect ? "有" : "无"}`)}
+      ${kv("下次醒来 wakeAt", D.wakeAt != null ? (D.wakeAt/1000).toFixed(3) + " ms" : "—")}
+    </div>
+    <div class="task" style="border-left-color:#e07b00">
+      <div class="thead"><span class="dot" style="background:#e07b00"></span><b>W · sync_wakeup_bench waker</b><span class="chip" style="background:${wChip}">${sim.curr === W ? "running" : "runnable"}</span></div>
+      ${kv("个人工时 vruntime", W.v.toFixed(1) + " µs")}
+      ${kv("饭票截止 deadline (剩余)", `${W.d.toFixed(1)} (${(W.d - W.v).toFixed(1)}) µs`)}
+      ${kv("存折余额 lag = V − v", lagOf(sim, W).toFixed(1) + " µs")}
+      ${kv("合格 / 护身符", `${eligible(sim, W) ? "合格 ✓" : "透支 ✗"} / ${W.protect ? "护身符生效" : "可被抢占"}`)}
+    </div>
+    <div class="task" style="border-left-color:#db2777">
+      <div class="thead"><span class="dot" style="background:#db2777"></span><b>C · sync_wakeup_bench child</b><span class="chip" style="background:${cChip}">${cLabel}</span></div>
+      ${kv("CPU3 攒满正余额 vlag", "+5600.0 µs (+2×base_slice)")}
+      ${kv("落地 CPU2 时 vruntime", `${(W.v - 2 * CHILD_DROP).toFixed(1)} µs (W.v − 11200)`)}
+      ${kv("在场时对平均线 V 影响", "下拉 −5600.0 µs (W+C 平均)")}
+      ${kv("单次在 CPU2 停留", "~32 µs / 1000 µs (每 1ms 闪现)")}
+      ${kv("累计闪现 / 撞车次数", `${sim.childFlashCount} 次闪现 · ${hitCount} 次撞上 D`)}
+      <div style="margin-top:6px;text-align:right">
+        <button class="mini" id="btnCardMicro">🔬 慢放最近一次 4 拍</button>
+      </div>
+    </div>`;
+  const btnCM = document.getElementById("btnCardMicro");
+  if (btnCM) btnCM.onclick = () => {
+    document.getElementById("microPanel").scrollIntoView({ behavior: "smooth", block: "center" });
+    if (sim.collisions.length > 0) {
+      useMicroDemo = false;
+      microFilter = "collision";
+      microSelectedSeq = null;
+    } else if (sim.microEvents.length > 0) {
+      useMicroDemo = false;
+      microFilter = "all";
+      microSelectedSeq = null;
+    } else {
+      useMicroDemo = true;
+    }
+    playMicro();
+  };
+}
+
+function renderLog() {
+  const el = document.getElementById("log");
+  el.innerHTML = sim.log.map(e =>
+    `<div class="li ${e.type}"><div class="lt"><span class="tt">${(e.t/1000).toFixed(3)}ms</span>${e.title}</div>` +
+    (e.detail ? `<div class="ld">${e.detail}</div>` : "") + `</div>`
+  ).join("");
+  el.scrollTop = el.scrollHeight;
+}
+
+function renderRefTable() {
+  document.getElementById("refTable").innerHTML = REF_ROWS.map(r => {
+    const preset = r[9];
+    const hl = preset === currentPresetKey ? ' class="hl"' : "";
+    return `<tr${hl}>${r.slice(0, 9).map(c => `<td>${c}</td>`).join("")}<td><button class="mini ref-load" data-load="${preset}">加载</button></td></tr>`;
+  }).join("");
+  document.querySelectorAll(".ref-load").forEach(btn => {
+    btn.onclick = () => applyPreset(btn.dataset.load);
+  });
+}
+
+function readControlsToCfg() {
+  return {
+    burnUs: Math.max(100, +document.getElementById("inBurn").value || 10000),
+    sleepUs: Math.max(100, +document.getElementById("inSleep").value || 9500),
+    slackUs: clamp(+document.getElementById("inSlack").value || 0, 0, 200),
+    phi0: clamp(+document.getElementById("inPhi").value || 0, 0, 999),
+    vlag0: PRESETS[currentPresetKey] ? PRESETS[currentPresetKey].vlag0 : 500,
+    enableDelayDequeue: document.getElementById("chkDelay").checked,
+    enableDelayZero: document.getElementById("chkZero").checked,
+    enableParity: document.getElementById("chkParity").checked,
+    enableChild: document.getElementById("chkChild").checked,
+    enableCoalesce: document.getElementById("chkCoalesce").checked,
+    treeMode: document.getElementById("selTree").value
+  };
+}
+
+function resetMicroView() {
+  useMicroDemo = false;
+  microFilter = "all";
+  microSelectedSeq = null;
+  microFrame = 4;
+  tlViewEndUs = null;
+}
+
+function applyPreset(key) {
+  stopPlay();
+  if (sim) pushUndo();
+  resetMicroView();
+  currentPresetKey = key;
+  const p = PRESETS[key];
+  document.getElementById("inBurn").value = p.burn;
+  document.getElementById("inSleep").value = p.sleep;
+  document.getElementById("inSlack").value = p.slack;
+  document.getElementById("inPhi").value = p.phi0;
+  document.getElementById("chkChild").checked = p.child !== false;
+  document.getElementById("chkDelay").checked = p.delay !== false;
+  document.getElementById("presetDesc").textContent = p.desc;
+  document.querySelectorAll("[data-preset]").forEach(b => b.classList.toggle("active", b.dataset.preset === key));
+  sim = initSim(Object.assign(readControlsToCfg(), { vlag0: p.vlag0 }));
+  runCycles(sim, 12);
+  renderAll();
+}
+
+function stopMicro() {
+  if (microTimer) { clearInterval(microTimer); microTimer = null; }
+  const b = typeof document !== "undefined" && document.getElementById("btnMicroPlay");
+  if (b) b.textContent = "▶ 自动慢放 4 拍";
+}
+
+function playMicro() {
+  stopMicro();
+  microFrame = 1;
+  renderMicroscope();
+  const b = document.getElementById("btnMicroPlay");
+  if (b) b.textContent = "⏸ 停止慢放";
+  microTimer = setInterval(() => {
+    if (microFrame >= 4) { stopMicro(); return; }
+    microFrame += 1;
+    renderMicroscope();
+  }, 950);
+}
+
+function stopPlay() {
+  stopMicro();
+  if (playTimer) { clearInterval(playTimer); playTimer = null; }
+  const b = document.getElementById("btnPlay");
+  if (b) b.textContent = "▶ 播放";
+}
+
+function togglePlay() {
+  if (playTimer) { stopPlay(); return; }
+  document.getElementById("btnPlay").textContent = "⏸ 暂停";
+  const sp = +document.getElementById("selSpeed").value || 160;
+  playTimer = setInterval(() => { pushUndo(); stepCycle(sim); renderAll(); }, sp);
+}
+
+function bindUI() {
+  document.querySelectorAll("[data-preset]").forEach(btn => {
+    btn.onclick = () => applyPreset(btn.dataset.preset);
+  });
+  document.querySelectorAll(".zoom-btn").forEach(btn => {
+    btn.onclick = () => {
+      const oldBounds = sim ? getTimelineBounds() : null;
+      const newSpan = +btn.dataset.span || 40000;
+      if (oldBounds && tlViewEndUs != null) {
+        const center = oldBounds.tEnd - oldBounds.span * 0.5;
+        tlViewEndUs = center + newSpan * 0.5;
+      }
+      tlSpanUs = newSpan;
+      document.querySelectorAll(".zoom-btn").forEach(b => b.classList.toggle("active", b === btn));
+      renderTimeline();
+    };
+  });
+  document.getElementById("tlScroll").oninput = e => {
+    const val = +e.target.value;
+    const max = +e.target.max || 0;
+    tlViewEndUs = val >= max - 250 ? null : val;
+    renderTimeline();
+  };
+  document.getElementById("btnTlLatest").onclick = () => {
+    tlViewEndUs = null;
+    renderTimeline();
+  };
+  document.getElementById("btnMicroFilterAll").onclick = () => {
+    stopMicro(); useMicroDemo = false; microFilter = "all"; microSelectedSeq = null; renderMicroscope(); renderTimeline();
+  };
+  document.getElementById("btnMicroFilterCol").onclick = () => {
+    stopMicro(); useMicroDemo = false; microFilter = "collision"; microSelectedSeq = null; renderMicroscope(); renderTimeline();
+  };
+  document.getElementById("btnMicroEvPrev").onclick = () => {
+    stopMicro(); useMicroDemo = false;
+    const { list, active } = getMicroListAndActive();
+    const i = active ? list.indexOf(active) : -1;
+    if (i > 0) {
+      const ev = list[i - 1];
+      microSelectedSeq = ev.seq;
+      panTimelineTo(ev.type === "collision" ? ev.tWake : ev.tTick);
+    }
+    renderMicroscope(); renderTimeline();
+  };
+  document.getElementById("btnMicroEvNext").onclick = () => {
+    stopMicro(); useMicroDemo = false;
+    const { list, active } = getMicroListAndActive();
+    const i = active ? list.indexOf(active) : -1;
+    if (i >= 0 && i < list.length - 1) {
+      const ev = list[i + 1];
+      microSelectedSeq = (i + 1 === list.length - 1) ? null : ev.seq;
+      panTimelineTo(ev.type === "collision" ? ev.tWake : ev.tTick);
+    }
+    renderMicroscope(); renderTimeline();
+  };
+  document.getElementById("selMicroEvent").onchange = e => {
+    stopMicro(); useMicroDemo = false;
+    const val = +e.target.value;
+    const { list } = getMicroListAndActive();
+    const ev = list.find(x => x.seq === val);
+    const isLast = list.length && list[list.length - 1].seq === val;
+    microSelectedSeq = (!val || isLast) ? null : val;
+    if (ev) panTimelineTo(ev.type === "collision" ? ev.tWake : ev.tTick);
+    renderMicroscope(); renderTimeline();
+  };
+  document.getElementById("btnMicroLatest").onclick = () => {
+    stopMicro(); useMicroDemo = false; microSelectedSeq = null; tlViewEndUs = null; renderMicroscope(); renderTimeline();
+  };
+  document.getElementById("btnMicroExitDemo").onclick = () => {
+    stopMicro(); useMicroDemo = false; renderMicroscope(); renderTimeline();
+  };
+  document.querySelectorAll(".micro-step").forEach(btn => {
+    btn.onclick = () => { stopMicro(); microFrame = +btn.dataset.frame || 4; renderMicroscope(); };
+  });
+  document.getElementById("btnMicroPrev").onclick = () => { stopMicro(); microFrame = Math.max(1, microFrame - 1); renderMicroscope(); };
+  document.getElementById("btnMicroNext").onclick = () => { stopMicro(); microFrame = Math.min(4, microFrame + 1); renderMicroscope(); };
+  document.getElementById("btnMicroPlay").onclick = () => { if (microTimer) stopMicro(); else playMicro(); };
+  document.getElementById("btnMicroDemo").onclick = () => { stopMicro(); useMicroDemo = true; microFrame = 4; renderMicroscope(); renderTimeline(); };
+  document.getElementById("btnMicroGo9000").onclick = () => { applyPreset("s9000"); microFilter = "collision"; playMicro(); };
+  document.getElementById("timeline").onclick = e => {
+    const g = e.target.closest("[data-micro-seq]");
+    if (!g) return;
+    const seq = +g.dataset.microSeq;
+    const ev = sim.microEvents.find(x => x.seq === seq);
+    if (!ev) return;
+    stopMicro();
+    useMicroDemo = false;
+    if (microFilter === "collision" && ev.type !== "collision") microFilter = "all";
+    const list = microFilter === "collision" ? sim.collisions : sim.microEvents;
+    microSelectedSeq = (list.length && list[list.length - 1].seq === seq) ? null : seq;
+    renderMicroscope();
+    renderTimeline();
+  };
+  document.getElementById("lagChart").onclick = e => {
+    const c = e.target.closest("[data-cycle-idx]");
+    if (!c) return;
+    const cycIdx = +c.dataset.cycleIdx;
+    const col = sim.collisions.find(x => x.cycleIdx === cycIdx);
+    if (!col) return;
+    stopMicro();
+    useMicroDemo = false;
+    microFilter = "collision";
+    microSelectedSeq = (sim.collisions.length && sim.collisions[sim.collisions.length - 1].seq === col.seq) ? null : col.seq;
+    panTimelineTo(col.tWake);
+    renderMicroscope();
+    renderTimeline();
+  };
+  document.getElementById("btnReset").onclick = () => { stopPlay(); pushUndo(); resetMicroView(); sim = initSim(readControlsToCfg()); renderAll(); };
+  document.getElementById("btnUndo").onclick = undo;
+  document.getElementById("btnApply").onclick = () => { stopPlay(); pushUndo(); resetMicroView(); sim = initSim(readControlsToCfg()); runCycles(sim, 12); renderAll(); };
+  document.getElementById("btnStepEv").onclick = () => { stopPlay(); pushUndo(); stepEvent(sim); renderAll(); };
+  document.getElementById("btnStepCyc").onclick = () => { stopPlay(); pushUndo(); stepCycle(sim); renderAll(); };
+  document.getElementById("btnRun30").onclick = () => { stopPlay(); pushUndo(); runCycles(sim, 30); renderAll(); };
+  document.getElementById("btnPlay").onclick = togglePlay;
+  document.getElementById("selSpeed").onchange = () => { if (playTimer) { stopPlay(); togglePlay(); } };
+  ["chkDelay", "chkZero", "chkParity", "chkChild", "chkCoalesce", "selTree"].forEach(id => {
+    document.getElementById(id).onchange = () => {
+      if (!sim) return;
+      pushUndo();
+      Object.assign(sim.cfg, readControlsToCfg());
+      renderAll();
+    };
+  });
+  document.addEventListener("keydown", e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || "")) {
+      e.preventDefault();
+      undo();
+    }
+  });
+  applyPreset("s9500");
+}
+
+if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded", bindUI);
+if (typeof globalThis !== "undefined") globalThis.__SIM_EXPORTS__ = { PRESETS, initSim, stepEvent, stepCycle, runCycles, median, cloneSim, buildCollisionFrames, buildMicroFrames };
+</script>
+</body>
+</html>

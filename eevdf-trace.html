@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EEVDF 数值轨迹 · 两个任务起步，第三个任务加入</title>
+<style>
+  :root{
+    --bg:#f5f7fb; --panel:#fff; --ink:#1b2333; --muted:#6b7488;
+    --line:#e3e8f2; --a:#2f6fed; --b:#e07b00; --c:#18a058;
+    --mono:ui-monospace,SFMono-Regular,"Cascadia Code",Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:14px/1.65 system-ui,-apple-system,"Segoe UI","Noto Sans SC",sans-serif}
+  header{padding:16px 22px 12px;background:#fff;border-bottom:1px solid var(--line)}
+  h1{font-size:19px;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:12.5px}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;
+    padding:10px 22px;background:#fff;border-bottom:1px solid var(--line);
+    position:sticky;top:0;z-index:9;box-shadow:0 1px 6px rgba(20,30,60,.04)}
+  button{border:1px solid #cfd7e6;background:#fff;color:var(--ink);
+    padding:5px 11px;border-radius:8px;cursor:pointer;font-size:13px}
+  button:hover{background:#f1f5ff;border-color:#9db4e8}
+  button.primary{background:var(--a);border-color:var(--a);color:#fff}
+  button.primary:hover{background:#255ed6}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  select{border:1px solid #cfd7e6;border-radius:8px;padding:4px 6px;background:#fff}
+  label.chk{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:12.5px;cursor:pointer}
+  .sep{width:1px;height:22px;background:var(--line);margin:0 4px}
+  main{padding:4px 22px 40px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:12px 14px;margin:14px 0}
+  .panel h2{font-size:14px;margin:0 0 10px;color:#303a52;letter-spacing:.02em}
+  .cols{display:grid;grid-template-columns:250px minmax(280px,1fr) minmax(380px,1.3fr);
+    gap:0 14px;align-items:start}
+  @media (max-width:1100px){.cols{grid-template-columns:1fr 1fr}}
+  @media (max-width:760px){.cols{grid-template-columns:1fr}}
+  .kv{display:flex;justify-content:space-between;gap:10px;padding:3px 0;
+    border-bottom:1px dashed #eef1f7;font-size:13px}
+  .kv:last-of-type{border-bottom:none}
+  .kv span{color:var(--muted)}
+  .kv b{font-family:var(--mono);font-weight:600;font-size:12.5px}
+  .note{color:var(--muted);font-size:12px;margin-top:8px;line-height:1.5}
+  .task{border:1px solid var(--line);border-left:4px solid #999;border-radius:10px;
+    padding:8px 10px;margin:8px 0;background:#fbfcff}
+  .thead{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+  .dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+  .chip{margin-left:auto;font-size:11px;color:#fff;background:#8a93a8;
+    border-radius:20px;padding:1px 8px}
+  .log{max-height:430px;overflow:auto;font-size:12.5px;padding-right:4px}
+  .li{border-left:3px solid #d7ddea;padding:4px 8px;margin:5px 0;background:#fafbfe;border-radius:4px}
+  .li .lt{font-weight:600;color:#2a3350}
+  .li .tt{font-family:var(--mono);color:#8a93a8;font-weight:500;margin-right:6px}
+  .li .ld{color:#4a5470;font-family:var(--mono);font-size:11.5px;line-height:1.55;margin-top:2px}
+  .li.tick{border-left-color:#7aa2f7}.li.tickmini{border-left-color:#dbe2f0;opacity:.75}
+  .li.enq{border-left-color:var(--b)}.li.pick{border-left-color:#8b5cf6}
+  .li.switch{border-left-color:var(--c)}.li.deq{border-left-color:#0ea5a4}
+  .li.init{border-left-color:#8a93a8}
+  .tl-hint{color:var(--muted);font-size:12px;margin-top:6px}
+  .legend ol{margin:6px 0 0 18px;padding:0}
+  .legend li{margin:4px 0;color:#3d4763;font-size:13px}
+  .legend code,.mono{font-family:var(--mono);font-size:12px;background:#f0f3fa;
+    padding:1px 5px;border-radius:5px}
+  .badge{display:inline-block;font-size:11px;padding:1px 7px;border-radius:20px;
+    background:#eef3ff;color:#3457c8;margin-left:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>EEVDF 数值轨迹：A、B 先行，C 中途加入</h1>
+  <div class="sub">
+    代码基线 <span class="mono">linux/kernel/sched/fair.c</span>（v7.2-rc1）·
+    单位 <b>1U = 1 个 tick</b>，<span class="mono">base slice = 2U</span>，三任务权重归一化为 1（内核实际 1024，等比放大）·
+    初值 <span class="mono">zero_vruntime = −1U</span>（代码为 <span class="mono">−(1&lt;&lt;20)ns ≈ −1.05U</span>，此处取整为 −1U，只影响绝对数值）
+  </div>
+</header>
+
+<div class="controls">
+  <button id="btnReset">⟲ 重置</button>
+  <button id="btnStep" class="primary">单步 +1U</button>
+  <button id="btnPlay">▶ 自动播放</button>
+  <select id="selSpeed">
+    <option value="950">慢</option>
+    <option value="520" selected>中</option>
+    <option value="220">快</option>
+  </select>
+  <span class="sep"></span>
+  <label class="chk"><input type="checkbox" id="scriptC" checked> 按剧本在 t=7U 唤醒 C</label>
+  <button id="btnAddC">立即唤醒 C</button>
+  <span class="sep"></span>
+  <button id="btnCh1">① t=0 初始</button>
+  <button id="btnCh2">② t=2 第一次切换</button>
+  <button id="btnCh3">③ t=7 C 加入</button>
+  <button id="btnCh4">④ t=8 C 首次运行</button>
+  <button id="btnCh5">⑤ t=30 稳态</button>
+</div>
+
+<main>
+  <section class="panel">
+    <h2>运行时间线</h2>
+    <div id="timeline"></div>
+    <div class="tl-hint" id="tlhint"></div>
+  </section>
+
+  <div class="cols">
+    <section class="panel">
+      <h2>cfs_rq 聚合量</h2>
+      <div id="rq"></div>
+    </section>
+    <section class="panel">
+      <h2>实体状态</h2>
+      <div id="tasks"></div>
+    </section>
+    <section class="panel">
+      <h2>事件日志 · 代码路径</h2>
+      <div id="log" class="log"></div>
+    </section>
+  </div>
+
+  <section class="panel legend">
+    <h2>读图指南 / 代码地图</h2>
+    <ol>
+      <li><b>W（sum_weight）只统计红黑树上的实体</b>。正在运行的 <code>curr</code> 不在树上，所以三个任务都可运行时 <code>W = 2</code>。这是最容易看错的一列。</li>
+      <li><b>S（sum_w_vruntime）= 树内 Σ(vᵢ−v0)·wᵢ</b>。curr 的那一项只在 <code>avg_vruntime()</code> 里临时加回去，不存进 S。</li>
+      <li><b>avg_vruntime()</b>（fair.c:749）：把 v0 搬到加权平均 V 上，同时按 <code>S −= W·δ</code> 修正 S（换原点）。重锚瞬间，树 + curr 的总 key 和 ≈ 0。</li>
+      <li><b>合格（eligible）</b>：lag = V − v ≥ 0。代码用交叉相乘 <code>avg ≥ key·load</code> 避免除法（fair.c:922）。</li>
+      <li><b>选人</b>（fair.c:1177）：合格者中取 deadline 最早；当前任务在保护期（v &lt; vprot）时优先当前任务；平局按树中最左（先入树）取。</li>
+      <li><b>切换</b>：<code>put_prev_task_fair()</code>（10095）先把旧 curr <code>__enqueue_entity</code> 放回树，<code>set_next_task_fair()</code>（15203）再把新 curr <code>__dequeue_entity</code> 摘出树——所以切换前后 S 会经历“加回旧 curr、减去新 curr”两步。</li>
+      <li><b>入队</b>：<code>enqueue_task_fair()</code>（7975）先 <code>update_curr_eevdf()</code> 推进 curr，再 <code>place_entity()</code>（6173）用当前 V 放置，最后 <code>__enqueue_entity()</code>（1068）入树并累加 S/W。</li>
+      <li><b>tick</b>：<code>update_curr()</code>（2040）每 tick 推进 curr 的 vruntime；越过 deadline 时 <code>update_deadline()</code>（1279）刷新 deadline、调用 <code>avg_vruntime()</code> 并触发重调度。</li>
+      <li><b>slice 到期</b>就是 EEVDF 的 tick 抢占点；唤醒抢占则由 deadline 与保护期决定（本例 C 在 t=7U 被唤醒时，B 仍在保护期，所以不抢占）。</li>
+      <li><b>时间单位</b>：本页把 1 个 tick 记为 1U，把代码里 −2²⁰ns 的初值取整为 −1U；所有判据都是相对量，这个平移不改变任何调度决策。</li>
+    </ol>
+  </section>
+</main>
+
+<script>
+"use strict";
+
+/* ================= 模型常量 ================= */
+const U = 1024;            // 内部子单位：1U = 1024 子单位
+const TICK = U;            // 1 tick = 1U
+const SLICE = 2 * U;       // base slice = 2U
+const MAX_T = 40 * U;      // 仿真到 40U
+const COLORS = { A: "#2f6fed", B: "#e07b00", C: "#18a058" };
+const ADD_C_AT = 7 * U;    // 剧本：C 在 t=7U 唤醒
+
+let sim = null;
+let playTimer = null;
+let speed = 520;
+
+/* ================= 实体与 rq ================= */
+function mk(name) {
+  return {
+    name, w: 1,
+    v: 0, d: 0, slice: SLICE, vprot: 0, vlag: 0,
+    onRq: false, inTree: false, curr: false,
+    color: COLORS[name]
+  };
+}
+
+function newSim() {
+  return {
+    t: 0,
+    order: ["A", "B", "C"],
+    tasks: { A: mk("A"), B: mk("B"), C: mk("C") },
+    rq: { zero: -U, sum: 0, W: 0, curr: null },
+    needResched: false,
+    segments: [],
+    log: [],
+    cEnqueued: false,
+    cEnqAt: null
+  };
+}
+
+/* ================= 基础量 ================= */
+function key(t) { return t.v - sim.rq.zero; }          // vᵢ − v0
+function vslice(t) { return t.slice; }                  // 权重归一化为 1
+
+function eligible(t) {                                  // vruntime_eligible()
+  const rq = sim.rq;
+  let avg = rq.sum, load = rq.W;
+  const c = rq.curr;
+  if (c && c.onRq) { avg += key(c); load += c.w; }
+  return avg >= key(t) * load;
+}
+
+function avgVruntime() {                                // avg_vruntime()
+  const rq = sim.rq;
+  let load = rq.W, runtime = rq.sum, delta = 0;
+  const c = rq.curr;
+  if (c && c.onRq) { runtime += key(c); load += c.w; }
+  if (load) {
+    if (runtime < 0) runtime -= (load - 1);             // 负数 floor 修正
+    delta = Math.trunc(runtime / load);
+  } else if (c) {
+    delta = c.v - rq.zero;
+  }
+  rq.sum -= rq.W * delta;                               // 换原点：S −= W·δ
+  rq.zero += delta;                                     // v0 += δ
+  return rq.zero;
+}
+
+function ineligibleVruntime() {                         // ineligible_vruntime()
+  const rq = sim.rq;
+  let delta = 0, load = rq.W;
+  if (load) {
+    let runtime = rq.sum;
+    if (runtime < 0) runtime -= (load - 1);
+    delta = Math.trunc(runtime / load);
+  }
+  return rq.zero + delta + 1;
+}
+
+function placeEntity(t) {                               // place_entity()
+  const V = avgVruntime();
+  let lag = 0;                                          // 本例 vlag = 0（无 PLACE_LAG 膨胀）
+  t.v = V - lag;
+  t.d = t.v + vslice(t);
+  t.vprot = t.d;
+  return V;
+}
+
+function enqueueTree(t) {                               // __enqueue_entity()
+  sim.rq.sum += key(t);
+  sim.rq.W += t.w;
+  t.inTree = true; t.onRq = true;
+}
+
+function dequeueTree(t) {                               // __dequeue_entity()
+  sim.rq.sum -= key(t);
+  sim.rq.W -= t.w;
+  t.inTree = false;
+}
+
+function setProtect(t) {                                // set_protect_slice()
+  let minSlice = Infinity;
+  if (sim.rq.curr && sim.rq.curr.onRq)
+    minSlice = Math.min(minSlice, sim.rq.curr.slice);
+  for (const n of sim.order)
+    if (sim.tasks[n].inTree) minSlice = Math.min(minSlice, sim.tasks[n].slice);
+
+  let vprot = t.d;
+  if (minSlice !== t.slice) {                           // 有更短的片存在
+    vprot = Math.min(vprot, ineligibleVruntime());
+  }
+  t.vprot = vprot;
+}
+
+function pickNext(protect) {                            // pick_eevdf() 简化版
+  const rq = sim.rq;
+  const queued = sim.order.filter(n => sim.tasks[n].onRq);
+  if (queued.length === 0) return null;
+  if (queued.length === 1) {
+    const only = sim.tasks[queued[0]];
+    return (rq.curr && rq.curr.onRq) ? rq.curr : only;
+  }
+
+  let curr = rq.curr;
+  if (curr && (!curr.onRq || !eligible(curr))) curr = null;
+  if (curr && protect && curr.v < curr.vprot) return curr;   // 保护期
+
+  const cands = queued.map(n => sim.tasks[n])
+    .filter(t => t.inTree && eligible(t));
+  cands.sort((a, b) =>
+    (a.d - b.d) || (sim.order.indexOf(a.name) - sim.order.indexOf(b.name)));
+  let best = cands[0] || null;
+  if (curr && eligible(curr) && (!best || curr.d < best.d)) best = curr;
+  return best;
+}
+
+/* ================= 事件动作 ================= */
+function logEvent(type, title, detail) {
+  sim.log.push({ t: sim.t / U, type, title, detail });
+  if (sim.log.length > 600) sim.log.shift();
+}
+
+function startSegment(name) {
+  for (const s of sim.segments) if (s.end == null) s.end = sim.t;
+  sim.segments.push({ name, start: sim.t, end: null });
+}
+
+function pickSummary(next) {
+  const parts = sim.order
+    .filter(n => sim.tasks[n].onRq)
+    .map(n => {
+      const t = sim.tasks[n];
+      const lag = sim.rq.zero - t.v;
+      return `${n} lag≈${fmtU(lag)}U${eligible(t) ? "✓" : "✗"}`;
+    });
+  return parts.join("，") + ` → 选 ${next ? next.name : "无"}`;
+}
+
+function doSchedule() {
+  const rq = sim.rq;
+  const next = pickNext(true);
+  if (!next) return;
+  const prev = rq.curr;
+  if (next === prev) return;
+
+  logEvent("pick", "pick_eevdf：" + pickSummary(next), "");
+
+  if (prev && prev.onRq) {
+    const k = key(prev);
+    enqueueTree(prev);
+    logEvent("deq",
+      `put_prev_task_fair(${prev.name}) → __enqueue_entity(${prev.name})`,
+      `key = v−v0 = ${fmtU(k)}U；sum_w_vruntime += key → ${fmtU(rq.sum)}U；sum_weight → ${rq.W}`);
+  }
+  rq.curr = null;
+
+  if (next.onRq) {
+    const k = key(next);
+    dequeueTree(next);
+    logEvent("deq",
+      `set_next_task_fair(${next.name}) → __dequeue_entity(${next.name})`,
+      `key = v−v0 = ${fmtU(k)}U；sum_w_vruntime −= key → ${fmtU(rq.sum)}U；sum_weight → ${rq.W}`);
+  }
+
+  if (prev) prev.curr = false;      // 清掉旧 curr 的状态标记（调度决策只看 rq.curr）
+  next.curr = true;
+  rq.curr = next;
+  setProtect(next);
+  startSegment(next.name);
+  logEvent("switch",
+    `切换 ${prev ? prev.name : "idle"} → ${next.name}`,
+    `curr = ${next.name}（不在树）；v = ${fmtU(next.v)}U，d = ${fmtU(next.d)}U，vprot = ${fmtU(next.vprot)}U`);
+}
+
+function enqueueNew(name, silent) {
+  const t = sim.tasks[name];
+  if (t.onRq) return;
+  const V = placeEntity(t);
+  const k = key(t);
+  enqueueTree(t);
+  t.curr = false;
+  if (name === "C") { sim.cEnqueued = true; sim.cEnqAt = sim.t; }
+
+  if (!silent) {
+    logEvent("enq",
+      `enqueue_task_fair(${name}) → place_entity() → __enqueue_entity()`,
+      `V = avg_vruntime() = ${fmtU(V)}U；${name}.v = V − vlag = ${fmtU(t.v)}U（vlag=0）；` +
+      `${name}.d = v + 2U = ${fmtU(t.d)}U；入树 key = ${fmtU(k)}U；` +
+      `sum_w_vruntime → ${fmtU(sim.rq.sum)}U；sum_weight → ${sim.rq.W}`);
+
+    const nse = pickNext(true);
+    if (nse === t) {
+      logEvent("pick", `唤醒抢占：pick 选中 ${name} → 置 TIF_NEED_RESCHED`, "");
+      sim.needResched = false;
+      doSchedule();
+    } else {
+      logEvent("pick",
+        `唤醒抢占检查：pick 仍选 ${nse ? nse.name : "无"} → ${name} 不抢占`,
+        `${name} 的 deadline 更晚，或当前任务仍在保护期（v < vprot）`);
+    }
+  }
+}
+
+/* ================= 主步进 ================= */
+function step() {
+  if (!sim || sim.t >= MAX_T) return;
+  const c = sim.rq.curr;
+
+  if (c && c.onRq) c.v += TICK;
+  sim.t += TICK;
+
+  if (c && c.onRq && c.v >= c.d) {
+    c.d = c.v + vslice(c);
+    const V = avgVruntime();
+    sim.needResched = true;
+    logEvent("tick",
+      `tick → update_curr(${c.name})：v = ${fmtU(c.v)}U ≥ deadline → update_deadline() → avg_vruntime()`,
+      `${c.name}.d ← v + 2U = ${fmtU(c.d)}U；v0 ← ${fmtU(V)}U；sum_w_vruntime ← ${fmtU(sim.rq.sum)}U；sum_weight = ${sim.rq.W}`);
+  } else if (c && c.onRq) {
+    logEvent("tickmini",
+      `tick → update_curr(${c.name})：v = ${fmtU(c.v)}U < d = ${fmtU(c.d)}U`,
+      "");
+  }
+
+  if (sim.needResched) { sim.needResched = false; doSchedule(); }
+  maybeScript();
+  render();
+}
+
+function maybeScript() {
+  if (!sim) return;
+  const chk = document.getElementById("scriptC");
+  const enabled = chk ? chk.checked : true;
+  if (enabled && !sim.cEnqueued && sim.t >= ADD_C_AT) enqueueNew("C");
+}
+
+/* ================= 格式化 ================= */
+function fmtU(x) { return (x / U).toFixed(3); }
+function fmtT(t) { return (t / U).toFixed(0); }
+
+/* ================= 渲染 ================= */
+function renderTimeline() {
+  const W = 1000, H = 252, padL = 60, padR = 18, top = 30, rowH = 52;
+  const x0 = padL, x1 = W - padR;
+  const x = t => x0 + (t / MAX_T) * (x1 - x0);
+  const rows = sim.order;
+
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block" role="img" aria-label="运行时间线">`;
+
+  for (let u = 0; u <= 40; u++) {
+    const px = x(u * U);
+    const strong = u % 5 === 0;
+    s += `<line x1="${px}" y1="${top - 10}" x2="${px}" y2="${H - 26}"
+      stroke="${strong ? "#ccd4e4" : "#eef1f7"}" stroke-width="1"/>`;
+    if (strong)
+      s += `<text x="${px}" y="${H - 9}" font-size="11" fill="#8a93a8" text-anchor="middle">${u}U</text>`;
+  }
+
+  rows.forEach((name, i) => {
+    const y = top + i * rowH;
+    s += `<text x="${x0 - 10}" y="${y + rowH / 2 + 4}" font-size="14" font-weight="700"
+      fill="${COLORS[name]}" text-anchor="end">${name}</text>`;
+    s += `<rect x="${x0}" y="${y}" width="${x1 - x0}" height="${rowH - 10}" rx="6"
+      fill="#f8fafd" stroke="#edf0f7"/>`;
+    if (name === "C" && !sim.cEnqueued)
+      s += `<text x="${(x0 + x1) / 2}" y="${y + rowH / 2 + 4}" font-size="12"
+        fill="#a7aec0" text-anchor="middle">（尚未入队）</text>`;
+  });
+
+  for (const seg of sim.segments) {
+    const e = seg.end == null ? sim.t : seg.end;
+    if (e <= seg.start) continue;
+    const i = rows.indexOf(seg.name);
+    if (i < 0) continue;
+    const y = top + i * rowH;
+    const a = x(seg.start), b = x(e);
+    if (b - a < 0.5) continue;
+    s += `<rect x="${a}" y="${y}" width="${b - a}" height="${rowH - 10}" rx="4"
+      fill="${COLORS[seg.name]}" opacity="0.88"/>`;
+    if (b - a > 30)
+      s += `<text x="${(a + b) / 2}" y="${y + rowH / 2 + 4}" font-size="11"
+        fill="#fff" text-anchor="middle">${seg.name}</text>`;
+  }
+
+  if (sim.cEnqueued && sim.cEnqAt != null) {
+    const px = x(sim.cEnqAt);
+    s += `<line x1="${px}" y1="${top - 15}" x2="${px}" y2="${H - 26}"
+      stroke="#18a058" stroke-dasharray="4 4"/>`;
+    s += `<text x="${px + 4}" y="${top - 4}" font-size="11" fill="#18a058">C 唤醒 t=${fmtT(sim.cEnqAt)}U</text>`;
+  }
+
+  const px = x(sim.t);
+  s += `<line x1="${px}" y1="${top - 12}" x2="${px}" y2="${H - 24}"
+    stroke="#1b2333" stroke-width="2"/>`;
+  s += `<text x="${px}" y="${H - 30}" font-size="11" fill="#1b2333" text-anchor="middle">t=${fmtT(sim.t)}U</text>`;
+  s += "</svg>";
+  return s;
+}
+
+function renderRq() {
+  const rq = sim.rq;
+  const tree = sim.order
+    .filter(n => sim.tasks[n].inTree)
+    .map(n => `${n}(v=${fmtU(sim.tasks[n].v)}U)`)
+    .join("，") || "—";
+  const curr = rq.curr
+    ? `${rq.curr.name}（v=${fmtU(rq.curr.v)}U，d=${fmtU(rq.curr.d)}U）`
+    : "—";
+  let sumAll = rq.sum;
+  if (rq.curr && rq.curr.onRq) sumAll += key(rq.curr);
+  document.getElementById("rq").innerHTML =
+    kv("zero_vruntime（v0）", fmtU(rq.zero) + "U") +
+    kv("sum_w_vruntime（树内 Σ(v−v0)·w）", fmtU(rq.sum) + "U") +
+    kv("sum_weight（树内 w 和）", String(rq.W)) +
+    kv("curr（不在树中）", curr) +
+    kv("树内实体", tree) +
+    kv("Σ_all（树 + curr）", fmtU(sumAll) + "U") +
+    `<div class="note">重锚（avg_vruntime）后 Σ_all ≈ 0；两次重锚之间 curr 的 vruntime 推进会暂时打破它。
+     W 少 1 是正常的：curr 不在树上。</div>`;
+}
+
+function kv(k, v) {
+  return `<div class="kv"><span>${k}</span><b>${v}</b></div>`;
+}
+
+function renderTasks() {
+  const html = sim.order.map(n => {
+    const t = sim.tasks[n];
+    const state = t.curr ? "运行中" : (t.inTree ? "就绪（树）" : (t.onRq ? "就绪" : "未入队"));
+    const ok = t.onRq ? (eligible(t) ? "合格 ✓" : "不合格 ✗") : "—";
+    return `<div class="task" style="border-left-color:${COLORS[n]}">
+      <div class="thead"><span class="dot" style="background:${COLORS[n]}"></span>
+        <b>${n}</b><span class="chip" style="background:${COLORS[n]}">${state}</span></div>
+      ${kv("vruntime v", fmtU(t.v) + "U")}
+      ${kv("deadline d", fmtU(t.d) + "U")}
+      ${kv("key = v − v0", fmtU(t.v - sim.rq.zero) + "U")}
+      ${kv("lag ≈ v0 − v", fmtU(sim.rq.zero - t.v) + "U")}
+      ${kv("资格", ok)}
+      ${kv("vprot", fmtU(t.vprot) + "U")}
+    </div>`;
+  }).join("");
+  document.getElementById("tasks").innerHTML = html;
+}
+
+function renderLog() {
+  const el = document.getElementById("log");
+  el.innerHTML = sim.log.map(e =>
+    `<div class="li ${e.type}">
+       <div class="lt"><span class="tt">t=${e.t.toFixed(0)}U</span>${e.title}</div>
+       ${e.detail ? `<div class="ld">${e.detail}</div>` : ""}
+     </div>`).join("");
+  el.scrollTop = el.scrollHeight;
+}
+
+function render() {
+  if (!sim) return;
+  document.getElementById("timeline").innerHTML = renderTimeline();
+  renderRq();
+  renderTasks();
+  renderLog();
+  const hint = document.getElementById("tlhint");
+  if (hint) hint.textContent =
+    `t = ${fmtT(sim.t)}U / ${fmtT(MAX_T)}U · 当前运行：${sim.rq.curr ? sim.rq.curr.name : "idle"}` +
+    (sim.cEnqueued ? ` · C 于 t=${fmtT(sim.cEnqAt)}U 唤醒` : " · C 尚未入队");
+  const btnC = document.getElementById("btnAddC");
+  if (btnC) btnC.disabled = sim.tasks["C"].onRq;
+}
+
+/* ================= 控制 ================= */
+function reset() {
+  stopPlay();
+  sim = newSim();
+  logEvent("init", "初始化 cfs_rq",
+    "zero_vruntime = −1U（代码为 −(1<<20)ns ≈ −1.05U，本页取整）；sum_w_vruntime = 0；sum_weight = 0");
+
+  enqueueNew("A", true);
+  logEvent("enq", "初始入队：enqueue_task_fair(A) → place_entity() → __enqueue_entity()",
+    `空队列：avg_vruntime() 返回 v0；A.v = −1U；A.d = v + 2U = 1U；入树 key = 0，sum_w_vruntime = 0，sum_weight = 1`);
+
+  enqueueNew("B", true);
+  logEvent("enq", "初始入队：enqueue_task_fair(B) → place_entity() → __enqueue_entity()",
+    `V = avg_vruntime() = −1U（树内只有 A，key=0）；B.v = −1U；B.d = 1U；入树 key = 0，sum_w_vruntime = 0，sum_weight = 2`);
+
+  doSchedule();
+  render();
+}
+
+function stopPlay() {
+  if (playTimer) { clearInterval(playTimer); playTimer = null; }
+  const b = document.getElementById("btnPlay");
+  if (b) b.textContent = "▶ 自动播放";
+}
+
+function togglePlay() {
+  if (!sim) return;
+  if (playTimer) { stopPlay(); return; }
+  const b = document.getElementById("btnPlay");
+  if (sim.t >= MAX_T) reset();
+  if (b) b.textContent = "⏸ 暂停";
+  playTimer = setInterval(() => {
+    if (!sim || sim.t >= MAX_T) { stopPlay(); return; }
+    step();
+  }, speed);
+}
+
+function jump(targetU) {
+  stopPlay();
+  reset();
+  if (targetU <= 0) return;
+  const target = targetU * U;
+  while (sim.t < target && sim.t < MAX_T) step();
+  render();
+}
+
+/* ================= 启动 ================= */
+function bindUI() {
+  const $ = id => document.getElementById(id);
+  $("btnReset").onclick = () => reset();
+  $("btnStep").onclick = () => { stopPlay(); step(); };
+  $("btnPlay").onclick = togglePlay;
+  $("selSpeed").onchange = e => {
+    speed = +e.target.value;
+    if (playTimer) { clearInterval(playTimer); playTimer = null; togglePlay(); }
+  };
+  $("btnAddC").onclick = () => { stopPlay(); enqueueNew("C"); render(); };
+  $("btnCh1").onclick = () => jump(0);
+  $("btnCh2").onclick = () => jump(2);
+  $("btnCh3").onclick = () => jump(7);
+  $("btnCh4").onclick = () => jump(8);
+  $("btnCh5").onclick = () => jump(30);
+}
+
+if (typeof document !== "undefined") {
+  document.addEventListener("DOMContentLoaded", () => { bindUI(); reset(); });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+sync_wakeup waker_cpu=2 other_cpu=3 iters=10000 local=9816 remote=184 local_pct=98.2 p50_us=18.9 p99_us=975.9 max_us=1129.1
